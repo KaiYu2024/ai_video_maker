@@ -1,0 +1,600 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> {{ obj.name }}</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts 的 Inter 字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* 設定全站字體與基本樣式 */
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f3f4f6; /* 淺灰色背景 */
+            color: #1f2937;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+    </style>
+</head>
+<body class="p-6 md:p-12">
+
+    <!-- <div class="max-w-4xl mx-auto space-y-8"> -->
+    <div class="max-w-7xl mx-auto space-y-12">
+        <!-- 頁首標題 -->
+        <header >
+          <a class="brand" href="{% url 'menu' %}" aria-label="品牌首頁">
+              <img src="{% static 'images/brand.png' %}" 
+              alt="品牌圖示" 
+              class="object-contain"
+              style="width: 228px; height: 57px;" />
+          </a>
+          <div class="h-6"></div>
+          <h1 class="text-3xl font-bold text-gray-800">{{ obj.name|default:"未命名專案" }}</h1>
+        </header>
+        {% comment %} <header>
+            <a class="brand" href="{% url 'menu' %}" aria-label="品牌首頁">
+              <img src="{% static 'images/brand.png' %}" alt="品牌圖示" class="brand-icon-img" />
+            </a>
+
+            <h1 class="text-3xl font-bold text-gray-800">{{ obj.name|default:"未命名專案" }}</h1>
+        </header> {% endcomment %}
+
+        <!-- 輸入與設定卡片 -->
+        <div class="bg-white p-6 md:p-8 rounded-xl shadow-lg space-y-6">
+            <h4 class="text-2xl font-bold text-gray-800 mb-4">步驟 1: 產生提示詞</h4>
+            <!-- 回應模板配置 -->
+            <div>
+                <label for="response_template" class="block text-lg font-semibold text-gray-700 mb-2" >模板配置：</label>
+                <textarea id="response_template" rows="2" class="w-full p-4 border border-gray-300 rounded-lg resize-y focus:outline-none focus:ring-2 focus:ring-indigo-500" readonly>
+                  {{ obj.response_template|default_if_none:""|escape }}
+                </textarea>
+            </div>
+            <!-- 問題輸入 -->
+            <div>
+                <label for="question" class="block text-lg font-semibold text-gray-700 mb-2">模組提示詞（可直接鍵入或點下方範例帶入）：</label>
+                <textarea id="question" rows="2" placeholder="輸入問題..." class="w-full p-4 border border-gray-300 rounded-lg resize-y focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+            </div>
+
+            <!-- 操作按鈕 -->
+            <div class="flex items-center gap-4">
+                <button id="sendBtn" onclick="sendTest()" class="px-6 py-3 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors shadow-md flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-send"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+                    <span>產生提示詞</span>
+                </button>
+                <a href="javascript:history.back()" class="px-6 py-3 bg-gray-600 text-white font-semibold rounded-lg hover:bg-gray-700 transition-colors flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-arrow-left"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                    <span>回上頁</span>
+                </a>
+            </div>
+
+            <!-- 範例提示詞 -->
+            <div class="examples pt-6 border-t border-gray-200">
+                <h4 class="text-lg font-semibold text-gray-700 mb-3">範例提示詞</h4>
+                <div class="space-y-2">
+                    {% if examples %}
+                        {% for ex in examples %}
+                            <div class="example-item p-3 border border-gray-200 rounded-lg cursor-pointer hover:bg-indigo-50 hover:border-indigo-300 transition-colors" 
+                            onclick="pickExample('{{ ex|escapejs|slice:':2000'|safe }}')">{{ ex }}</div>
+                         {% endfor %}
+                    {% else %}
+                        <p class="text-gray-500">此專案尚未設定任何範例提示詞。</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 結果輸出卡片 -->
+        <div class="bg-white p-6 md:p-8 rounded-xl shadow-lg">
+            <h4 class="text-2xl font-bold text-gray-800 mb-4">步驟 2: 產生圖片</h4>
+            <div class="prompt-container flex flex-col md:flex-row gap-6 items-start">
+                <div class="prompt-input-group w-full md:w-2/3 min-w-0">
+                    <!-- 文字結果 -->
+                    <div id="result" aria-live="polite" class="min-h-[100px] bg-gray-100 p-4 rounded-lg text-gray-800 whitespace-pre-wrap hidden"></div>
+
+                    <!-- 圖片生成工具 -->
+                    <div id="image-tools" class="mt-4 hidden">
+
+                        <div class="flex justify-between items-center mt-3 gap-2">  
+  
+
+                            <span>圖片提示詞</span>
+                            <!-- 右邊兩個按鈕 -->
+                            <div class="flex gap-2">
+                                <button id="engImgBtn" onclick="showElement(document.getElementById('result_img'), 'block');hideElement(document.getElementById('result_img2'));" class="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-md flex items-center gap-2">
+                                    <span>english</span>
+                                </button>
+                                <button id="chiImgBtn" onclick="showElement(document.getElementById('result_img2'), 'block');hideElement(document.getElementById('result_img'));" class="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-md flex items-center gap-2">
+                                    <span>繁體中文</span>
+                                </button>
+                            </div>    
+                        </div>    
+
+                        {% comment %} <div id="result_img" aria-live="polite" class="min-h-[100px] bg-gray-100 p-4 rounded-lg text-gray-800 whitespace-pre-wrap hidden"></div> {% endcomment %}
+                        <div id="result_img"
+                          contenteditable="true"
+                          class="min-h-[100px] bg-gray-100 p-4 rounded-lg text-gray-800 whitespace-pre-wrap hidden"></div>
+                        <div id="result_img2"
+                            contenteditable="false"
+                            class="min-h-[100px] bg-gray-100 p-4 rounded-lg text-gray-800 whitespace-pre-wrap hidden"></div>
+
+                            <button id="genImgBtn" onclick="generateImage()" class="px-5 py-2.5 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-md flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-image"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                                <span>產生圖片</span>
+                            </button>
+                        </div>
+                    </div>
+                    <!-- Generated image will appear here -->
+                <div id="image-output" class="space-y-6 w-full md:w-1/3 min-w-0 hidden">
+                    <!-- 圖片區 -->
+                    <div>
+                        <img id="genImage" alt="生成圖片" class="rounded-lg shadow-md w-full object-contain max-h-96" />
+                        <div class="mt-4">
+                            <a id="downloadImageLink" class="inline-flex items-center justify-center gap-2 px-6 py-3 bg-gray-600 text-white text-base font-semibold rounded-lg hover:bg-gray-700 transition-colors shadow-md min-w-[140px]" download="generated.png">下載圖片</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white p-6 md:p-8 rounded-xl shadow-lg">
+            <h4 class="text-2xl font-bold text-gray-800 mb-4">步驟 3: 產生影片</h4>
+            <div class="prompt-container flex flex-col md:flex-row gap-6 items-start">
+                <div id="result_video_area" hidden class="prompt-input-group w-full md:w-3/3 min-w-0">
+                    <!-- 影片產生按鈕區 -->
+                    <div  hidden class="pt-6 border-t border-gray-200 flex flex-wrap gap-4">
+                        <div class="flex justify-between items-center mt-3 gap-2">  
+                          <span>影片提示詞</span>
+                            <!-- 右邊兩個按鈕 -->
+                            <div class="flex gap-2">
+                                <button id="engVideoBtn" onclick="showElement(document.getElementById('result_video'), 'block');hideElement(document.getElementById('result_video2'));" class="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-md flex items-center gap-2">
+                                    <span>english</span>
+                                </button>
+                                <button id="chiVideoBtn" onclick="showElement(document.getElementById('result_video2'), 'block');hideElement(document.getElementById('result_video'));" class="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors shadow-md flex items-center gap-2">
+                                    <span>繁體中文</span>
+                                </button>
+                            </div>    
+                        </div>    
+                        <div id="result_video" 
+                            contenteditable="true"
+                            aria-live="polite" class="min-h-[100px] bg-gray-100 p-4 rounded-lg text-gray-800 whitespace-pre-wrap hidden"></div>
+                        <div id="result_video2" 
+                            contenteditable="false"
+                            aria-live="polite" class="min-h-[100px] bg-gray-100 p-4 rounded-lg text-gray-800 whitespace-pre-wrap hidden"></div>
+                        <button id="genVideoSoraBtn" class="px-5 py-2.5 bg-sky-600 text-white font-semibold rounded-lg hover:bg-sky-700 transition-colors shadow-md flex items-center gap-2 hidden" onclick="generateVideoSora()">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-video"><path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/></svg>
+                            <span>產生影片 Sora</span>
+                        </button>
+                        <button id="genVideoGeminiBtn" class="px-5 py-2.5 bg-purple-600 text-white font-semibold rounded-lg hover:bg-purple-700 transition-colors shadow-md flex items-center gap-2 hidden" onclick="generateVideoGemini()">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-film"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18"/><path d="M3 7.5h4"/><path d="M3 12h18"/><path d="M3 16.5h4"/><path d="M17 3v18"/><path d="M21 7.5h-4"/><path d="M21 16.5h-4"/></svg>
+                            <span>產生影片 Gemini</span>
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 圖片輸出 -->
+      <!-- 影片輸出 -->
+      <div id="video-output" class="flex flex-col md:flex-row gap-6 w-full mt-6 hidden">
+
+        <!-- Sora 影片顯示區 -->
+        <div id="video-outputSora" class="space-y-3 inline-block align-top md:w-1/2 hidden">
+          <h4 class="text-lg font-semibold">生成的影片 Sora</h4>
+          <video id="genVideoSora" controls class="w-full rounded-lg max-h-60"></video>
+          <a id="downloadVideoLinkSora" href="#" class="inline-flex items-center gap-2 px-4 py-2 bg-gray-600 text-white text-sm font-semibold rounded-lg hover:bg-gray-700 transition-colors" download>下載影片 Sora</a>
+        </div>
+
+        <!-- Gemini 影片顯示區 -->
+        <div id="video-outputGemini" class="space-y-3 inline-block align-top md:w-1/2 hidden">
+          <h4 class="text-lg font-semibold">生成的影片 Gemini</h4>
+          <video id="genVideoGemini" controls class="w-full rounded-lg max-h-60"></video>
+          <a id="downloadVideoLinkGemini" href="#" class="inline-flex items-center gap-2 px-4 py-2 bg-gray-600 text-white text-sm font-semibold rounded-lg hover:bg-gray-700 transition-colors" download>下載影片 Gemini</a>
+        </div>
+
+      </div>
+        </div>
+    </div>
+    
+    <script>
+    // 1) pickExample: 帶入上方欄位（並 focus）
+    function pickExample(text) {
+      document.getElementById('question').value = text;
+      document.getElementById('question').focus();
+    }
+
+    // 2) 取得 CSRF token（cookie）
+    function getCookie(name) {
+      const match = document.cookie.match(new RegExp('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)'));
+      return match ? decodeURIComponent(match.pop()) : null;
+    }
+
+    // Helper: show / hide elements by toggling the Tailwind 'hidden' class
+    function showElement(el, displayType = 'block') {
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.style.display = displayType;
+    }
+
+    function hideElement(el) {
+      if (!el) return;
+      el.classList.add('hidden');
+      el.style.display = '';
+    }
+
+    // 3) sendTest: AJAX POST to test_api
+    async function sendTest() {
+      const q = document.getElementById('question').value.trim();
+      if (!q) { alert('請輸入問題'); return; }
+
+      const btn = document.getElementById('sendBtn');
+      btn.disabled = true;
+      btn.querySelector('span').textContent = '送出中...';
+
+      try {
+        const resp = await fetch("{% url 'project_test_api' pk=obj.pk %}", {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: new URLSearchParams({ question: q }).toString(),
+          credentials: 'same-origin'
+        });
+
+        const data = await resp.json();
+        if (!resp.ok) {
+          alert(data.error || '伺服器錯誤');
+          return;
+        }
+
+        // const resultEl = document.getElementById('result');
+        // const result_img = document.getElementById('result_img');
+        // const result_video = document.getElementById('result_video');
+        // resultEl.style.display = 'block';
+        // resultEl.textContent = data.answer;
+        // result_img.style.display = 'block';
+        // result_img.textContent = data.answer.img_prompt;
+        // result_video.style.display = 'block';
+        // result_video.textContent = data.answer.video_prompt;
+
+      const resultEl = document.getElementById('result');
+      const result_img = document.getElementById('result_img');
+      const result_video = document.getElementById('result_video');
+      const engImgBtn = document.getElementById('engImgBtn');
+      const chiImgBtn = document.getElementById('chiImgBtn');
+
+      //resultEl.style.display = 'block';
+      showElement(result_img, 'block');
+      // result_video.style.display = 'block';
+      showElement(engImgBtn, 'block');
+      showElement(chiImgBtn, 'block');
+
+      try {
+        resultEl.textContent = data.answer
+
+        let clean = data.answer.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+        // 嘗試解析 data.answer
+        const parsed = JSON.parse(clean) ;
+
+        // 顯示主要回答
+        //resultEl.textContent = '回答內容如下：';
+        // 顯示圖片與影片提示
+        result_img.textContent = parsed.img_prompt || '（沒有圖片提示）';
+        result_img2.textContent = parsed.img2_prompt || '（沒有圖片提示）';
+        result_video.textContent = parsed.video_prompt || '（沒有影片提示）';
+        result_video2.textContent = parsed.video2_prompt || '（沒有影片提示）';
+
+      } catch (e) {
+        console.error('JSON 解析錯誤:', e);
+        resultEl.textContent = data.answer || '無法解析伺服器回傳內容';
+        result_img.textContent = '';
+        result_video.textContent = '';
+      }        
+  // 顯示產生圖片按鈕
+  showElement(document.getElementById('image-tools'), 'block');
+      } catch (err) {
+        console.error(err);
+        alert('網路錯誤，請稍後再試');
+      } finally {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = '送出測試';
+      }
+    }
+
+    // 4) 從 result 中抓 img_prompt（支援常見格式，如 "img_prompt: ...." 或 JSON 欄位）
+    function extractMjPromptFromResult(text) {
+      let t = text.trim();
+      // 若包含程式碼區塊，取出第一個 ```...``` 的內容（優先 json 區塊）
+      const fenceJson = t.match(/```\s*json\s*\n([\s\S]*?)```/i);
+      if (fenceJson) {
+        t = fenceJson[1].trim();
+      } else {
+        const fence = t.match(/```\s*\n([\s\S]*?)```/);
+        if (fence) t = fence[1].trim();
+      }
+
+      // 1) img_prompt: xxx（取到行尾）
+      const m1 = t.match(/img_prompt\s*[:：]\s*(.+)/i);
+      if (m1) return m1[1].trim();
+
+      // 2) 嘗試 JSON 解析
+      try {
+        const obj = JSON.parse(t);
+        if (obj && obj.img_prompt) return String(obj.img_prompt);
+      } catch (_) {}
+
+      // 3) 萬用正則從全文抓 "img_prompt": "..."
+      const m2 = t.match(/"img_prompt"\s*:\s*"([\s\S]*?)"/i);
+      if (m2) return m2[1].trim();
+
+      return '';
+    }
+    function extractMj2PromptFromResult(text) {
+      let t = text.trim();
+      // 若包含程式碼區塊，取出第一個 ```...``` 的內容（優先 json 區塊）
+      const fenceJson = t.match(/```\s*json\s*\n([\s\S]*?)```/i);
+      if (fenceJson) {
+        t = fenceJson[1].trim();
+      } else {
+        const fence = t.match(/```\s*\n([\s\S]*?)```/);
+        if (fence) t = fence[1].trim();
+      }
+
+      // 1) img_prompt: xxx（取到行尾）
+      const m1 = t.match(/img2_prompt\s*[:：]\s*(.+)/i);
+      if (m1) return m1[1].trim();
+
+      // 2) 嘗試 JSON 解析
+      try {
+        const obj = JSON.parse(t);
+        if (obj && obj.img2_prompt) return String(obj.img2_prompt);
+      } catch (_) {}
+
+      // 3) 萬用正則從全文抓 "img_prompt": "..."
+      const m2 = t.match(/"img2_prompt"\s*:\s*"([\s\S]*?)"/i);
+      if (m2) return m2[1].trim();
+
+      return '';
+    }
+    function extractVideoPromptFromResult(text) {
+      let t = text.trim();
+      // 若包含程式碼區塊，取出第一個 ```...``` 的內容（優先 json 區塊）
+      const fenceJson = t.match(/```\s*json\s*\n([\s\S]*?)```/i);
+      if (fenceJson) {
+        t = fenceJson[1].trim();
+      } else {
+        const fence = t.match(/```\s*\n([\s\S]*?)```/);
+        if (fence) t = fence[1].trim();
+      }
+
+      // 1) img_prompt: xxx（取到行尾）
+      const m1 = t.match(/Video_prompt\s*[:：]\s*(.+)/i);
+      if (m1) return m1[1].trim();
+
+      // 2) 嘗試 JSON 解析
+      try {
+        const obj = JSON.parse(t);
+        if (obj && obj.Video_prompt) return String(obj.Video_prompt);
+      } catch (_) {}
+
+      // 3) 萬用正則從全文抓 "img_prompt": "..."
+      const m2 = t.match(/"Video_prompt"\s*:\s*"([\s\S]*?)"/i);
+      if (m2) return m2[1].trim();
+
+      return '';
+    }
+    function extractVideo2PromptFromResult(text) {
+      let t = text.trim();
+      // 若包含程式碼區塊，取出第一個 ```...``` 的內容（優先 json 區塊）
+      const fenceJson = t.match(/```\s*json\s*\n([\s\S]*?)```/i);
+      if (fenceJson) {
+        t = fenceJson[1].trim();
+      } else {
+        const fence = t.match(/```\s*\n([\s\S]*?)```/);
+        if (fence) t = fence[1].trim();
+      }
+
+      // 1) img_prompt: xxx（取到行尾）
+      const m1 = t.match(/Video2_prompt\s*[:：]\s*(.+)/i);
+      if (m1) return m1[1].trim();
+
+      // 2) 嘗試 JSON 解析
+      try {
+        const obj = JSON.parse(t);
+        if (obj && obj.Video2_prompt) return String(obj.Video2_prompt);
+      } catch (_) {}
+
+      // 3) 萬用正則從全文抓 "img_prompt": "..."
+      const m2 = t.match(/"Video2_prompt"\s*:\s*"([\s\S]*?)"/i);
+      if (m2) return m2[1].trim();
+
+      return '';
+    }
+
+
+    let lastVideoObjectUrl = null; // 若使用 blob URL，方便釋放
+    let lastGeneratedImageBase64 = null; // 新增：存圖片 base64
+
+    // 5) 呼叫後端產生圖片
+    async function generateImage() {
+      //const resultText = document.getElementById('result').textContent || '';
+      //const mjPrompt = extractMjPromptFromResult(resultText);
+      //if (!mjPrompt) { alert('找不到 img_prompt'); return; }
+      const mjPrompt = document.getElementById('result_img').textContent|| '';
+      if (!mjPrompt) { alert('找不到 圖片提示詞'); return; }
+
+      const btn = document.getElementById('genImgBtn');
+      btn.disabled = true;
+      btn.querySelector('span').textContent = '產生中...';
+      try {
+        const resp = await fetch("{% url 'project_generate_image_api' pk=obj.pk %}", {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: new URLSearchParams({ img_prompt: mjPrompt }).toString(),
+        });
+        const data = await resp.json();
+        if (!resp.ok) { alert(data.error || '圖片產生失敗'); return; }
+
+        // 記錄圖片 base64，之後產影片要用
+        lastGeneratedImageBase64 = data.image_base64 || null;
+
+        const dataUrl = `data:${data.content_type || 'image/png'};base64,${data.image_base64}`;
+
+
+        document.getElementById('genImage').src = dataUrl;
+        document.getElementById('downloadImageLink').href = dataUrl;
+        showElement(document.getElementById('result_video_area'), 'block');
+        showElement(document.getElementById('image-output'), 'block');
+        showElement(document.getElementById('result_video'), 'block');
+        
+              
+        // 顯示產影片按鈕（圖片產生後才可用）
+        showElement(document.getElementById('genVideoSoraBtn'), 'inline-flex');
+        showElement(document.getElementById('genVideoGeminiBtn'), 'inline-flex');
+
+        const engVideoBtn = document.getElementById('engVideoBtn');
+        const chiVideoBtn = document.getElementById('chiVideoBtn');
+
+        showElement(engVideoBtn, 'block');
+        showElement(chiVideoBtn, 'block');        
+      } catch (err) {
+        console.error(err);
+        alert('網路錯誤');
+      } finally {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = '產生圖片';
+      }
+    }
+
+    async function generateVideoSora() {
+      //const resultText = document.getElementById('result').textContent || '';
+      //const mjPrompt = extractVideoPromptFromResult(resultText);
+      const mjPrompt = document.getElementById('result_video').textContent || '';
+      if (!mjPrompt) { alert('找不到 prompt'); return; }
+      if (!lastGeneratedImageBase64) { alert('請先產生圖片'); return; }
+
+      const btn = document.getElementById('genVideoSoraBtn');
+      btn.disabled = true;
+      btn.querySelector('span').textContent = '產生中...';
+
+      try {
+        const resp = await fetch("{% url 'project_generate_video_api_sora' pk=obj.pk %}", {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: new URLSearchParams({
+            prompt: mjPrompt,
+            imageBase64: lastGeneratedImageBase64,
+            mimeType: "image/png"
+          }).toString(),
+        });
+
+        const data = await resp.json();
+        if (!resp.ok) { 
+          alert(data.error || '影片產生失敗'); 
+          // 處理錯誤情況，隱藏影片區域並清空 src
+          hideElement(document.getElementById('video-outputSora'));
+          document.getElementById('genVideoSora').src = '';
+          return; 
+        }
+
+        // 從 JSON 響應中取得下載連結
+        const downloadLink = data.downloadLink; 
+
+        const videoEl = document.getElementById('genVideoSora');
+        const dl = document.getElementById('downloadVideoLinkSora');
+
+        // 將下載連結賦予 video 標籤的 src 屬性
+        videoEl.src = downloadLink; 
+        // 將下載連結賦予下載按鈕的 href 屬性
+        dl.href = downloadLink;
+
+  // 顯示影片區域
+  showElement(document.getElementById('video-output'), 'flex');
+  showElement(document.getElementById('video-outputSora'), 'inline-block');
+
+        // 選擇性：新增一個下載按鈕的下載屬性，讓瀏覽器自動命名檔案
+        const fileName = downloadLink.split('/').pop();
+        dl.download = fileName;
+
+      } catch (err) {
+        console.error(err);
+        alert('網路錯誤');
+      } finally {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = '產生影片Sora';
+      }
+    }
+    async function generateVideoGemini() {
+      //const resultText = document.getElementById('result').textContent || '';
+      //const mjPrompt = extractVideoPromptFromResult(resultText);
+      const mjPrompt = document.getElementById('result_video').textContent || '';
+      if (!mjPrompt) { alert('找不到 prompt'); return; }
+      if (!lastGeneratedImageBase64) { alert('請先產生圖片'); return; }
+
+      const btn = document.getElementById('genVideoGeminiBtn');
+      btn.disabled = true;
+      btn.querySelector('span').textContent = '產生中...';
+
+      try {
+        const resp = await fetch("{% url 'project_generate_video_api_gemini' pk=obj.pk %}", {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: new URLSearchParams({
+            prompt: mjPrompt,
+            imageBase64: lastGeneratedImageBase64,
+            mimeType: "image/png"
+          }).toString(),
+        });
+
+        const data = await resp.json();
+        if (!resp.ok) { 
+          alert(data.error || '影片產生失敗'); 
+          // 處理錯誤情況，隱藏影片區域並清空 src
+          hideElement(document.getElementById('video-outputGemini'));
+          document.getElementById('genVideoGemini').src = '';
+          return; 
+        }
+
+        // 從 JSON 響應中取得下載連結
+        const downloadLink = data.downloadLink; 
+
+        const videoEl = document.getElementById('genVideoGemini');
+        const dl = document.getElementById('downloadVideoLinkGemini');
+
+        // 將下載連結賦予 video 標籤的 src 屬性
+        videoEl.src = downloadLink; 
+        // 將下載連結賦予下載按鈕的 href 屬性
+        dl.href = downloadLink;
+
+        // 顯示影片區域
+        showElement(document.getElementById('video-output'), 'flex');
+        showElement(document.getElementById('video-outputGemini'), 'inline-block');
+
+        // 選擇性：新增一個下載按鈕的下載屬性，讓瀏覽器自動命名檔案
+        const fileName = downloadLink.split('/').pop();
+        dl.download = fileName;
+
+      } catch (err) {
+        console.error(err);
+        alert('網路錯誤');
+      } finally {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = '產生影片Gemini';
+      }
+    }
+    </script>
+</body>
+</html>
+

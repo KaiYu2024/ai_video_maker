@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>刪除選單 - CSW 控制台</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/menu.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <a class="brand" href="{% url 'menu' %}" aria-label="品牌首頁">
+        <img src="{% static 'images/brand.png' %}" alt="品牌圖示" class="brand-icon-img" />
+      </a>
+      
+      <h2>系統選單</h2>
+      <ul>
+        <li>
+          <a href="{% url 'menu_list' %}">
+            <i class="fas fa-arrow-left"></i>
+            <span>返回列表</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Main -->
+    <div class="main">
+      <div class="main-header">
+        <h1>刪除選單</h1>
+        <div class="user-info">
+          {% if user.is_authenticated %}
+            <span>歡迎，{{ user.username }}！</span>
+            <a href="{% url 'logout' %}">登出 <i class="fas fa-sign-out-alt"></i></a>
+          {% else %}
+            <a href="{% url 'login' %}">登入 <i class="fas fa-sign-in-alt"></i></a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="content-card">
+        <h3>確認刪除</h3>
+        <p>確定要刪除 "{{ menu.title }}" 嗎？此操作無法復原。</p>
+        
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="cyber-button secondary">
+                <i class="fas fa-trash"></i> 確認刪除
+            </button>
+            <a href="{% url 'menu_list' %}" class="cyber-button">
+                <i class="fas fa-times"></i> 取消
+            </a>
+        </form>
+      </div>
+    </div>
+</body>
+</html>

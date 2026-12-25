@@ -1,0 +1,423 @@
+/* CSW Console - 赛博朋克风格样式 */
+
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700&family=Exo+2:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --cyber-primary: #0ff;
+  --cyber-secondary: #f0f;
+  --cyber-accent: #ff0;
+  --cyber-dark: #000;
+  --cyber-light: #fff;
+  --cyber-darker: #001;
+  --cyber-panel: rgba(0, 255, 255, 0.1);
+  --cyber-panel-border: rgba(0, 255, 255, 0.3);
+  --cyber-glow-primary: 0 0 10px #0ff, 0 0 20px #0ff;
+  --cyber-glow-secondary: 0 0 10px #f0f, 0 0 20px #f0f;
+  --transition-fast: all 0.2s ease;
+  --transition-normal: all 0.3s ease;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Exo 2', 'Orbitron', sans-serif;
+  background-color: var(--cyber-darker);
+  background-image: 
+    radial-gradient(circle at 10% 20%, rgba(0, 255, 255, 0.05) 0%, transparent 20%),
+    radial-gradient(circle at 90% 80%, rgba(255, 0, 255, 0.05) 0%, transparent 20%),
+    linear-gradient(to bottom, var(--cyber-darker), #001122);
+  color: var(--cyber-light);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* 背景动画网格 */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: 
+    linear-gradient(rgba(0, 255, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 255, 255, 0.1) 1px, transparent 1px);
+  background-size: 30px 30px;
+  z-index: -1;
+  animation: gridMove 10s linear infinite;
+}
+
+@keyframes gridMove {
+  0% { background-position: 0 0; }
+  100% { background-position: 30px 30px; }
+}
+
+/* 品牌区 */
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 0;
+  text-decoration: none;
+  border-bottom: 1px solid var(--cyber-panel-border);
+  margin-bottom: 20px;
+  transition: var(--transition-normal);
+}
+
+.brand:hover {
+  background-color: var(--cyber-panel);
+  box-shadow: var(--cyber-glow-primary);
+}
+
+.brand-icon-img {
+  width: 180px;
+  height: 45px;
+  filter: drop-shadow(0 0 5px var(--cyber-primary));
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% { opacity: 0.8; }
+  50% { opacity: 1; filter: drop-shadow(0 0 10px var(--cyber-primary)); }
+  100% { opacity: 0.8; }
+}
+
+/* Sidebar */
+.sidebar {
+  width: 250px;
+  background: linear-gradient(to bottom, rgba(0, 10, 20, 0.9), rgba(0, 20, 40, 0.9));
+  color: var(--cyber-light);
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  padding: 10px;
+  overflow-y: auto;
+  border-right: 1px solid var(--cyber-panel-border);
+  box-shadow: var(--cyber-glow-primary);
+  z-index: 100;
+  backdrop-filter: blur(10px);
+}
+
+.sidebar h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 20px;
+  margin-bottom: 20px;
+  text-align: center;
+  color: var(--cyber-primary);
+  text-shadow: 0 0 10px var(--cyber-primary);
+  letter-spacing: 2px;
+  position: relative;
+}
+
+.sidebar h2::after {
+  content: "";
+  display: block;
+  width: 50%;
+  height: 2px;
+  background: linear-gradient(to right, transparent, var(--cyber-primary), transparent);
+  margin: 5px auto;
+}
+
+.sidebar ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.sidebar li {
+  margin: 5px 0;
+  position: relative;
+}
+
+.sidebar a {
+  color: var(--cyber-light);
+  text-decoration: none;
+  display: block;
+  padding: 12px 15px;
+  border-radius: 4px;
+  transition: var(--transition-fast);
+  font-weight: 500;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid transparent;
+}
+
+.sidebar a:hover {
+  background: var(--cyber-panel);
+  color: var(--cyber-primary);
+  text-shadow: 0 0 5px var(--cyber-primary);
+  border: 1px solid var(--cyber-panel-border);
+  box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+}
+
+.sidebar a::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.4), transparent);
+  transition: 0.5s;
+}
+
+.sidebar a:hover::before {
+  left: 100%;
+}
+
+.sidebar ul ul {
+  margin-left: 20px;
+  font-size: 14px;
+}
+
+.sidebar ul ul a {
+  color: #aaa;
+}
+
+.sidebar ul ul a:hover {
+  color: var(--cyber-accent);
+  text-shadow: 0 0 5px var(--cyber-accent);
+}
+
+/* Main content */
+.main {
+  margin-left: 250px;
+  padding: 30px;
+  min-height: 100vh;
+}
+
+.main-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--cyber-panel-border);
+  margin-bottom: 30px;
+}
+
+.main-header h1 {
+  /* 将标题颜色设置为与登出文字相同的粉紫色 */
+  color: var(--cyber-secondary);
+  font-family: 'Orbitron', sans-serif;
+  text-shadow: 0 0 10px var(--cyber-secondary);
+}
+
+.user-info {
+  background: var(--cyber-panel);
+  padding: 10px 20px;
+  border-radius: 30px;
+  border: 1px solid var(--cyber-panel-border);
+  box-shadow: var(--cyber-glow-primary);
+  font-family: 'Orbitron', sans-serif;
+}
+
+.user-info a {
+  color: var(--cyber-secondary);
+  text-decoration: none;
+  margin-left: 15px;
+  transition: var(--transition-fast);
+  font-weight: 600;
+}
+
+.user-info a:hover {
+  color: var(--cyber-accent);
+  text-shadow: 0 0 5px var(--cyber-accent);
+}
+
+.content-card {
+  background: linear-gradient(to bottom, rgba(10, 20, 30, 0.7), rgba(5, 15, 25, 0.7));
+  border: 1px solid var(--cyber-panel-border);
+  border-radius: 10px;
+  padding: 30px;
+  box-shadow: var(--cyber-glow-primary);
+  backdrop-filter: blur(10px);
+  margin-bottom: 30px;
+  animation: fadeIn 0.5s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.content-card h3 {
+  font-family: 'Orbitron', sans-serif;
+  color: var(--cyber-primary);
+  margin-bottom: 20px;
+  text-shadow: 0 0 10px var(--cyber-primary);
+  font-size: 24px;
+}
+
+.cyber-button {
+  display: inline-block;
+  padding: 12px 25px;
+  background: transparent;
+  color: var(--cyber-primary);
+  border: 2px solid var(--cyber-primary);
+  border-radius: 30px;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: var(--transition-normal);
+  text-decoration: none;
+  margin: 10px 10px 10px 0;
+  box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+}
+
+.cyber-button:hover {
+  background: rgba(0, 255, 255, 0.2);
+  box-shadow: var(--cyber-glow-primary);
+  transform: translateY(-2px);
+}
+
+.cyber-button.secondary {
+  color: var(--cyber-secondary);
+  border-color: var(--cyber-secondary);
+  box-shadow: 0 0 10px rgba(255, 0, 255, 0.3);
+}
+
+.cyber-button.secondary:hover {
+  background: rgba(255, 0, 255, 0.2);
+  box-shadow: var(--cyber-glow-secondary);
+}
+
+.grid-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 25px;
+  margin-top: 20px;
+}
+
+.grid-item {
+  background: var(--cyber-panel);
+  border: 1px solid var(--cyber-panel-border);
+  border-radius: 8px;
+  padding: 20px;
+  transition: var(--transition-normal);
+  box-shadow: 0 0 10px rgba(0, 255, 255, 0.1);
+}
+
+.grid-item:hover {
+  transform: translateY(-5px);
+  box-shadow: var(--cyber-glow-primary);
+}
+
+.grid-item h4 {
+  color: var(--cyber-primary);
+  font-family: 'Orbitron', sans-serif;
+  margin-bottom: 10px;
+  font-size: 18px;
+}
+
+/* 新增的仪表板网格样式 */
+.dashboard-grid {
+  display: grid;
+  /* 修改为田字格布局，2行2列 */
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.dashboard-card {
+  background-size: cover;
+  background-position: center;
+  /* 将高度从162px调整为162px * 0.9 = 145.8px */
+  height: 145.8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.3s ease;
+  position: relative;
+  box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+  border: 1px solid var(--cyber-panel-border);
+  /* 添加宽度调整为1.08 * 0.9 = 0.972倍 */
+  transform: scale(0.972);
+  transform-origin: top left;
+  margin: 10px;
+}
+
+.dashboard-card:hover {
+  transform: scale(1.021); /* 0.972 * 1.05 = 1.0206 ≈ 1.021 */
+  box-shadow: var(--cyber-glow-primary);
+}
+
+.dashboard-card-content {
+  background: rgba(0, 0, 0, 0.7);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: background 0.3s ease;
+}
+
+.dashboard-card:hover .dashboard-card-content {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.dashboard-card-content h3 {
+  color: #000; /* 文字颜色设置为黑色 */
+  font-family: 'Orbitron', sans-serif;
+  text-shadow: 
+    0 0 5px #ff0, 
+    0 0 10px #ff0, 
+    0 0 15px #ff0; /* 添加黄色光边效果 */
+  font-size: 18px;
+  text-align: center;
+  padding: 10px;
+  /* 悬停时文字颜色改为页面粉紫色 */
+  transition: color 0.3s ease;
+}
+
+.dashboard-card:hover .dashboard-card-content h3 {
+  color: var(--cyber-secondary);
+  text-shadow: 0 0 10px var(--cyber-secondary);
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .sidebar {
+    width: 70px;
+  }
+  
+  .sidebar h2,
+  .sidebar a span {
+    display: none;
+  }
+  
+  .sidebar .brand-icon-img {
+    width: 50px;
+    height: 50px;
+  }
+  
+  .sidebar ul ul {
+    margin-left: 0;
+  }
+  
+  .main {
+    margin-left: 70px;
+  }
+  
+  .grid-container {
+    grid-template-columns: 1fr;
+  }
+  
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .dashboard-card {
+    transform: scale(1);
+    margin: 5px 0;
+    height: 150px;
+  }
+  
+  .dashboard-card:hover {
+    transform: scale(1.05);
+  }
+}

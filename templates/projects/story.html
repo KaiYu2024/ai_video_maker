@@ -1,0 +1,156 @@
+﻿{% load static %}
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 腳本設計工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; color: #1f2937; }
+        .loader, .image-loader, .video-loader-spinner {
+            border: 4px solid #f3f3f3; border-top: 4px solid #4f46e5; border-radius: 50%;
+            width: 30px; height: 30px; animation: spin 1s linear infinite;
+        }
+        .image-loader, .video-loader-spinner { width: 20px; height: 20px; border-width: 3px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="p-6 md:p-12">
+    {% csrf_token %}
+
+    <!-- 頁首標題（含品牌 Logo） -->
+    <header class="mb-8">
+    <a class="brand inline-flex items-center gap-3" href="{% url 'menu' %}" aria-label="品牌首頁">
+        <img src="{% static 'images/brand.png' %}" 
+            alt="創影工坊 Logo" 
+            class="object-contain"
+            style="width: 228px; height: 57px;" />
+    </a>
+    <div class="h-6"></div>
+    <h1 class="text-3xl font-bold text-gray-800">故事短片生成</h1>
+    </header>
+
+    <div class="max-w-7xl mx-auto space-y-12">
+
+        <!-- 參考圖片 + 輸出規格區塊 -->
+        <div class="flex flex-col md:flex-row gap-8">
+            <div class="md:w-1/3 space-y-8">
+                <div class="bg-white p-6 md:p-8 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-bold mb-4">參考圖片</h2>
+                    <div class="aspect-video bg-gray-200 rounded-lg flex flex-col items-center justify-center p-1">
+                        <img id="reference-image-preview" src="" class="hidden w-full h-full object-contain rounded-md" />
+                        <span id="reference-placeholder" class="text-center text-gray-500">點擊上傳圖片，此處將顯示符合輸出規格的預覽</span>
+                    </div>
+                    <div class="mt-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">上傳檔案</label>
+                        <input type="file" id="image-upload" accept="image/*"
+                               class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"/>
+                        <p id="file-status" class="mt-2 text-sm text-gray-500"></p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 md:p-8 rounded-xl shadow-lg">
+                    <h2 class="text-xl font-bold text-center mb-6">輸出規格區</h2>
+                    <div class="grid grid-cols-3 gap-4">
+                        <div>
+                            <label for="direction" class="block text-sm font-medium text-gray-700 mb-2">方向</label>
+                            <select id="direction" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="橫向">橫向</option>
+                                <option value="直向" selected>直向</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ratio" class="block text-sm font-medium text-gray-700 mb-2">比例</label>
+                            <select id="ratio" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="16:9">16:9</option>
+                                <option value="4:3">4:3</option>
+                                <option value="1:1">1:1</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="style" class="block text-sm font-medium text-gray-700 mb-2">風格</label>
+                            <select id="style" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option>日式動畫</option>
+                                <option>手繪插畫</option>
+                                <option>3D卡通</option>
+                                <option selected>電影感</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 劇情腳本區 -->
+            <div class="md:w-2/3 space-y-8">
+                <div class="bg-white p-6 rounded-xl shadow-lg space-y-6">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xl font-semibold">故事大綱</h3>
+                            <button id="generate-script-btn" class="px-6 py-3 bg-indigo-600 text-white font-semibold rounded-full hover:bg-indigo-700 transition-colors shadow-md flex items-center justify-center gap-2">
+                                <span>生成完整劇情</span>
+                            </button>
+                        </div>
+                        <textarea id="plot-text" class="w-full p-4 border border-gray-300 rounded-lg resize-y focus:outline-none focus:ring-2 focus:ring-indigo-500" rows="4" placeholder="請輸入故事大綱"></textarea>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-semibold mb-2">角色設定</h3>
+                        <textarea id="character-text" class="w-full p-4 border border-gray-300 rounded-lg resize-y focus:outline-none focus:ring-2 focus:ring-indigo-500" rows="4" placeholder="請輸入主要角色設定"></textarea>
+                    </div>
+                    
+                    <div id="script-output" class="pt-6 border-t border-gray-200 mt-6">
+                        <h3 class="text-xl font-semibold mb-4">故事腳本</h3>
+                        <div id="script-content" class="min-h-[150px] bg-gray-100 p-4 rounded-lg text-gray-800 whitespace-pre-wrap">請先填寫上方欄位，然後點擊「生成完整劇情」。</div>
+                        <div id="loader" class="hidden text-center text-gray-500 mt-4"><div class="loader mx-auto"></div><p class="mt-2">正在生成腳本...</p></div>
+                        <div id="error-message" class="hidden text-red-500 p-4 bg-red-50 rounded-lg"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 場景設計區 -->
+        <div class="bg-white p-6 md:p-8 rounded-xl shadow-lg">
+            <h2 class="text-2xl font-bold mb-4">場景設計</h2>
+            <div id="scene-container" class="space-y-6"></div>
+            <video id="full-video-preview" controls class="hidden w-full mt-4 rounded-lg shadow"></video>
+        </div>
+    </div>
+
+    <!-- 圖片放大 Modal -->
+    <div id="imagePreviewModal"
+         class="fixed inset-0 bg-gray-900 bg-opacity-80 flex items-center justify-center p-4 hidden z-50">
+        <div class="max-w-4xl max-h-full relative">
+            <img id="previewImg" src="" class="max-w-full max-h-[90vh] rounded-lg">
+            <button onclick="closeImagePreview()"
+                    class="absolute top-2 right-2 bg-red-600 text-white rounded-full px-3 py-1">
+                ✕
+            </button>
+        </div>
+    </div>
+
+    <!-- 場景短片 Modal -->
+    <div id="videoPreviewModal"
+         class="fixed inset-0 bg-gray-900 bg-opacity-80 flex items-center justify-center p-4 hidden z-50">
+        <div class="max-w-4xl w-full max-h-full relative">
+            <video id="previewVideo" controls class="w-full max-h-[90vh] rounded-lg bg-black"></video>
+            <button onclick="closeVideoPreview()"
+                    class="absolute top-2 right-2 bg-red-600 text-white rounded-full px-3 py-1">
+                ✕
+            </button>
+        </div>
+    </div>
+
+    <div id="error-popup"
+         class="fixed inset-0 bg-gray-900 bg-opacity-70 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-6">
+            <h3 id="error-popup-title" class="text-lg font-semibold text-gray-800 mb-2">錯誤通知</h3>
+            <p id="error-popup-message" class="text-gray-700 leading-relaxed"></p>
+            <button id="error-popup-close"
+                    class="mt-6 w-full px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition-colors">我知道了</button>
+        </div>
+    </div>
+
+    <script src="{% static 'js/story.js' %}"></script>
+</body>
+</html>

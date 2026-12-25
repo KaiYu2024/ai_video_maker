@@ -1,0 +1,72 @@
+{% extends "menu.html" %}
+
+{% block content %}
+<div class="content-card">
+  <h3>選單管理</h3>
+  
+  <div class="mb-3">
+    <a href="{% url 'menu_add' %}" class="cyber-button">
+      <i class="fas fa-plus"></i> 新增選單
+    </a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-bordered">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>名稱</th>
+          <th>連結</th>
+          <th>父選單</th>
+          <th>排序</th>
+          <th>啟用</th>
+          <th>圖標</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for menu in menus %}
+        <tr>
+          <td>{{ menu.id }}</td>
+          <td>
+            {% if menu.icon %}
+              <i class="{{ menu.icon }}"></i>
+            {% endif %}
+            {{ menu.title }}
+          </td>
+          <td>{{ menu.url }}</td>
+          <td>{{ menu.parent|default:"-" }}</td>
+          <td>{{ menu.order }}</td>
+          <td>
+            {% if menu.is_active %}
+              <span class="badge bg-success">啟用</span>
+            {% else %}
+              <span class="badge bg-secondary">停用</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if menu.icon %}
+              <i class="{{ menu.icon }}"></i> {{ menu.icon }}
+            {% else %}
+              -
+            {% endif %}
+          </td>
+          <td>
+            <a href="{% url 'menu_edit' menu.pk %}" class="btn btn-sm btn-outline-primary">
+              <i class="fas fa-edit"></i> 編輯
+            </a>
+            <a href="{% url 'menu_delete' menu.pk %}" class="btn btn-sm btn-outline-danger">
+              <i class="fas fa-trash"></i> 刪除
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="8" class="text-center">尚無選單資料</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

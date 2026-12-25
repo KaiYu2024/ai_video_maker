@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <title>測試專案 - {{ obj.project_code|default:obj.name }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 16px; max-width:760px; margin:auto; }
+    textarea { width:100%; box-sizing:border-box; padding:8px; font-size:14px; }
+    .examples { margin-top:12px; }
+    .example-item { padding:8px; border-radius:6px; margin-bottom:6px; cursor:pointer; border:1px dashed #ccc; }
+    .example-item:hover { background:#f3f3f3; }
+    button { padding:8px 12px; border:0; border-radius:6px; background:#2c3e50; color:#fff; }
+    #result { margin-top:12px; padding:10px; border-radius:6px; background:#fafafa; border:1px solid #eee; white-space:pre-wrap; }
+
+    /* Button-like link styles */
+    .btn { display:inline-flex; align-items:center; gap:6px; padding:8px 12px; border-radius:6px; text-decoration:none; font-size:14px; }
+    .btn-secondary { background:#6c757d; color:#fff; }
+    .btn-secondary:hover { background:#5a6268; }
+  </style>
+</head>
+<body>
+  <h2>測試：{{ obj.project_code }} - {{ obj.name }}</h2>
+
+  <label for="question">問題（可直接鍵入或點下方範例帶入）：</label>
+  <textarea id="question" rows="4" placeholder="輸入問題..."></textarea>
+  <div style="margin-top:8px;">
+    <button id="sendBtn" onclick="sendTest()">送出測試</button>
+    <a href="javascript:history.back()" class="btn btn-secondary" style="margin-left:8px;">
+      ← 回上頁
+    </a>
+
+
+
+
+  
+  </div>
+
+  <div class="examples">
+    <h4>範例提示詞</h4>
+    {% if examples %}
+      {% for ex in examples %}                          
+        <div class="example-item" onclick="pickExample('{{ ex|escapejs|slice:':2000'|safe }}')">{{ ex }}</div>
+        
+      {% endfor %}
+    {% else %}
+      <p style="color:#666">此專案尚未設定任何範例提示詞。</p>
+    {% endif %}
+  </div>
+  <h4>回答</h4>
+  <div id="result" aria-live="polite" style="display:none;"></div>
+
+<script>
+// 1) pickExample: 帶入上方欄位（並 focus）
+function pickExample(text) {
+  document.getElementById('question').value = text;
+  document.getElementById('question').focus();
+}
+
+// 2) 取得 CSRF token（cookie）
+function getCookie(name) {
+  const match = document.cookie.match(new RegExp('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)'));
+  return match ? decodeURIComponent(match.pop()) : null;
+}
+
+// 3) sendTest: AJAX POST to test_api
+async function sendTest() {
+  const q = document.getElementById('question').value.trim();
+  if (!q) { alert('請輸入問題'); return; }
+
+  const btn = document.getElementById('sendBtn');
+  btn.disabled = true;
+  btn.textContent = '送出中...';
+
+  try {
+    const resp = await fetch("{% url 'project_test_api' pk=obj.pk %}", {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        'X-CSRFToken': getCookie('csrftoken'),
+      },
+      body: new URLSearchParams({ question: q }).toString(),
+      credentials: 'same-origin'
+    });
+
+    const data = await resp.json();
+    if (!resp.ok) {
+      alert(data.error || '伺服器錯誤');
+      return;
+    }
+
+    const resultEl = document.getElementById('result');
+    resultEl.style.display = 'block';
+    resultEl.textContent = data.answer;
+  } catch (err) {
+    console.error(err);
+    alert('網路錯誤，請稍後再試');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '送出測試';
+  }
+}
+</script>
+</body>
+</html>

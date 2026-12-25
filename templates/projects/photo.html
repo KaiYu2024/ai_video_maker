@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>照片轉動畫</title>
+    {% load static %}
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{% static 'css/photo.css' %}">
+</head>
+<body class="bg-gray-50 text-gray-800">
+    <div id="app" class="min-h-screen p-8 flex flex-col items-center">       
+        <header class="w-full container mx-auto mb-8 text-left">
+            <a class="brand" href="{% url 'menu' %}" aria-label="品牌首頁">
+                    <img src="{% static 'images/brand.png' %}" 
+                    alt="品牌圖示"
+                    style="width: 228px; height: 57px;" />
+            </a>
+            <div class="h-6"></div>
+            <h1 class="text-4xl font-bold text-gray-900 mb-2">照片轉動畫</h1>
+        </header>
+        {% verbatim %}
+        <main v-cloak class="w-full max-w-5xl mx-auto">
+            <!-- Step 1: 上傳照片 -->
+            <section id="step1" class="step-card">
+                <div class="step-header">
+                    <div class="step-number">1</div>
+                    <h2 class="step-title">上傳您的照片與影片</h2>
+                </div>
+                <div class="file-uploader rounded-lg p-8 cursor-pointer flex flex-col items-center justify-center text-gray-500 hover:border-indigo-500 hover:text-indigo-500"
+                    @dragover.prevent="onDragOver"
+                    @dragleave.prevent="onDragLeave"
+                    @drop.prevent="onDrop"
+                    :class="{'dragover': isDragging}">
+                    <svg class="w-16 h-16 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-4-4v0a4 4 0 014-4h8a4 4 0 014 4v0a4 4 0 01-4 4h-1"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 16V4m0 12l-4-4m4 4l4-4"></path></svg>
+                    <p class="text-xl font-medium">拖曳檔案至此或</p>
+                    <label for="file-input" class="text-indigo-600 font-semibold cursor-pointer mt-2 text-lg">點擊上傳</label>
+                    <input type="file" id="file-input" multiple @change="onFileChange" class="hidden" accept="image/*,video/*">
+                </div>
+                <div v-if="files.length > 0" class="mt-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                    <div v-for="(file, index) in files" :key="file.id" class="relative group bg-black rounded-lg">
+                        <img v-if="file.type === 'image'" :src="file.preview" :alt="file.name" class="thumbnail transition-transform transform group-hover:scale-105">
+                        <video v-if="file.type === 'video'" :src="file.preview" class="thumbnail" muted></video>
+                        <div v-if="file.type === 'video'" class="absolute inset-0 flex items-center justify-center bg-black bg-opacity-20 rounded-lg">
+                            <svg class="w-10 h-10 text-white opacity-75" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                        </div>
+                        <button @click="removeFile(index)" class="absolute top-2 right-2 bg-red-500 text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 transition-opacity shadow-lg">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Step 2: 設定風格 -->
+            <section id="step2" class="step-card">
+                <div class="step-header">
+                    <div class="step-number">2</div>
+                    <h2 class="step-title">設定影片風格與效果</h2>
+                </div>
+
+                <!-- AI 場景表格 -->
+                <div class="mb-10">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-800">影片片段編輯 (可拖曳排序)</h3>
+                    <div class="overflow-x-auto bg-white rounded-lg border">
+                        <table class="w-full text-left table-auto">
+                            <thead class="bg-gray-50">
+                                <tr class="text-gray-600 uppercase text-sm leading-normal">
+                                    <th class="py-3 px-6">原圖</th>
+                                    <th class="py-3 px-6">AI 創作</th>
+                                    <th class="py-3 px-6">AI 結果</th>
+                                    <th class="py-3 px-6 text-center">操作</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-gray-600 text-sm font-light">
+                                <tr v-if="files.length === 0">
+                                    <td colspan="4" class="text-center py-6 text-gray-500">請先在步驟 1 上傳素材</td>
+                                </tr>
+                                <tr v-for="(item, index) in files" :key="item.id"
+                                    class="border-b border-gray-200 hover:bg-gray-50 cursor-move"
+                                    draggable="true"
+                                    @dragstart="dragStart(index)"
+                                    @dragover.prevent @dragenter.prevent @dragleave.prevent
+                                    @drop="drop(index)">
+                                    <td class="py-3 px-6">
+                                        <div class="h-16 w-16 rounded-md bg-black relative cursor-pointer" @click="item.type === 'image' ? showImagePreview(item.preview) : showVideoPreview(item.preview)">
+                                            <img v-if="item.type === 'image'" :src="item.preview" alt="圖片預覽" class="h-full w-full object-cover rounded-md">
+                                            <video v-if="item.type === 'video'" :src="item.preview" class="h-full w-full object-cover rounded-md" muted></video>
+                                            <div v-if="item.type === 'video'" class="absolute inset-0 flex items-center justify-center bg-black bg-opacity-20 rounded-md">
+                                                <svg class="w-6 h-6 text-white opacity-75" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="py-3 px-6">
+                                        <template v-if="item.type === 'image'">
+                                            <button @click="openAIGenerationModal(item)" class="px-4 py-2 bg-indigo-600 text-white rounded-lg shadow-md hover:bg-indigo-700 transition-colors duration-300 text-sm font-semibold">
+                                                AI 創作
+                                            </button>
+                                        </template>
+                                        <template v-else>
+                                            <span class="text-gray-400 text-sm italic px-4 py-2">影片素材不適用</span>
+                                        </template>
+                                    </td>
+                                    <td class="py-3 px-6">
+                                        <div v-if="item.aiResult.url" class="relative group">
+                                            <img v-if="item.aiResult.type === 'image'" :src="item.aiResult.url" alt="AI生成結果" class="h-16 w-16 object-cover rounded-md cursor-pointer" @click="showImagePreview(item.aiResult.url)">
+                                            <video v-if="item.aiResult.type === 'video'" :src="item.aiResult.url" class="h-16 w-16 object-cover rounded-md cursor-pointer" autoplay loop muted @click="showVideoPreview(item.aiResult.url)"></video>
+                                            <button @click="removeAIResult(item)" class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td class="py-3 px-6 text-center">
+                                        <button @click="removeFile(index)" class="text-red-500 hover:text-red-700 p-1" title="刪除此列">
+                                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-6 text-center">
+                        <label for="add-more-files-input" class="inline-flex items-center px-6 py-3 border border-indigo-600 text-indigo-600 text-base font-medium rounded-lg shadow-sm hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 cursor-pointer">
+                            <svg class="w-5 h-5 mr-2 -ml-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" /></svg>
+                            新增照片
+                        </label>
+                        <input type="file" id="add-more-files-input" multiple @change="addMoreFiles" class="hidden" accept="image/*,video/*">
+                    </div>
+                </div>
+
+                <!-- 其他設定 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-6">
+                    <div>
+                        <h3 class="text-xl font-semibold mb-4 text-gray-800">選擇轉場效果</h3>
+                        <div class="flex flex-wrap gap-3">
+                            <button v-for="transition in transitionEffects" :key="transition.name" 
+                                    @click="selectedTransition = transition"
+                                    class="px-5 py-2 rounded-full border text-gray-700 hover:bg-indigo-50 transition-colors duration-200 text-base"
+                                    :class="selectedTransition === transition ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-300'">
+                                {{ transition.label }}
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-semibold mb-4 text-gray-800">裁切比例</h3>
+                        <div class="flex flex-wrap gap-3">
+                            <button v-for="ratio in aspectRatios" :key="ratio"
+                                    @click="selectedAspectRatio = ratio"
+                                    class="px-5 py-2 rounded-full border text-gray-700 hover:bg-indigo-50 transition-colors duration-200 text-base"
+                                    :class="selectedAspectRatio === ratio ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-300'">
+                                {{ ratio }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                 <div>
+                    <h3 class="text-xl font-semibold mb-4 text-gray-800">濾鏡風格</h3>
+                    <select v-model="selectedFilter" class="w-full md:w-1/2 p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-base">
+                        <option value="none">無</option>
+                        <option value="vintage">暖色調復古</option>
+                        <option value="bw">柔和日系</option>
+                        <option value="vibrant">冷色調電影感</option>
+                    </select>
+                </div>
+            </section>
+
+            <!-- Step 3: 設定音樂 -->
+            <section id="step3" class="step-card">
+                <div class="step-header">
+                    <div class="step-number">3</div>
+                    <h2 class="step-title">設定背景音樂</h2>
+                </div>
+                <div class="mb-8">
+                    <h3 class="text-xl font-semibold mb-4 text-gray-800">內建音樂</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                        <div v-for="music in builtInMusic" :key="music.name" class="music-item p-4 border" :class="{'selected': selectedMusic === music.name}" @click="selectBuiltInMusic(music)">
+                            <p class="text-lg font-medium">{{ music.name }}</p>
+                            <p class="text-sm text-gray-500">{{ music.style }}</p>
+                            <button @click.stop="toggleMusicPlay(music.url, music.name)" class="mt-3 text-indigo-600 hover:text-indigo-800 transition-colors flex items-center font-semibold">
+                                <svg v-if="(currentPlayingMusic !== music.name || audioPlayer.paused)" class="w-6 h-6 mr-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+                                <svg v-else class="w-6 h-6 mr-1" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"></path></svg>
+                                {{ (currentPlayingMusic === music.name && !audioPlayer.paused) ? '暫停' : '試聽' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold mb-4 text-gray-800">上傳您的音樂</h3>
+                    <div class="flex items-center space-x-4">
+                        <label for="music-upload" class="px-5 py-3 bg-gray-100 text-gray-800 rounded-lg font-semibold cursor-pointer hover:bg-gray-200 transition-colors">選擇檔案</label>
+                        <span class="text-gray-600 truncate" v-if="uploadedMusic">{{ uploadedMusic.name }}</span>
+                        <input type="file" id="music-upload" @change="onMusicFileChange" class="hidden" accept="audio/*">
+                    </div>
+                    <div v-if="uploadedMusic" class="music-item p-4 border mt-4" :class="{'selected': selectedMusic === uploadedMusic.name}" @click="selectUploadedMusic">
+                        <p class="text-lg font-medium">{{ uploadedMusic.name }}</p>
+                        <button @click.stop="toggleMusicPlay(uploadedMusic.url, uploadedMusic.name)" class="mt-3 text-indigo-600 hover:text-indigo-800 transition-colors flex items-center font-semibold">
+                            <svg v-if="(currentPlayingMusic !== uploadedMusic.name || audioPlayer.paused)" class="w-6 h-6 mr-1" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+                            <svg v-else class="w-6 h-6 mr-1" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"></path></svg>
+                            {{ (currentPlayingMusic === uploadedMusic.name && !audioPlayer.paused) ? '暫停' : '試聽' }}
+                        </button>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Step 4: 生成影片按鈕 -->
+            <section id="step4" class="text-center py-8">
+                <button @click="generateVlog" :disabled="!isReadyToGenerate" class="main-action-button">
+                    <span v-if="!isGenerating">✨ 完成！生成我的Vlog</span>
+                    <span v-else>處理中...</span>
+                </button>
+                <p v-if="!isReadyToGenerate" class="text-red-500 mt-4 text-sm">請確認已上傳素材、選擇轉場效果與背景音樂</p>
+            </section>
+            <!-- Step 5: 影片完成結果 -->
+            <section id="step5-result" v-if="generatedVideoUrl" class="step-card">
+                <div class="step-header">
+                    <div class="step-number bg-green-500 text-2xl">✓</div>
+                    <h2 class="step-title text-green-600">您的影片已完成！</h2>
+                </div>
+                <div class="w-full rounded-2xl overflow-hidden mb-6 shadow-lg border-4 border-white">
+                    <video controls class="w-full bg-black" :src="generatedVideoUrl" autoplay>您的瀏覽器不支援影片標籤。</video>
+                </div>
+                <div class="flex flex-col sm:flex-row justify-center items-center gap-4 mt-4">
+                    <button @click="downloadVideo" class="py-3 px-6 text-white font-semibold rounded-lg bg-green-600 hover:bg-green-700 shadow-lg shadow-green-500/20 w-full duration-300 md:w-auto inline-flex items-center justify-center">
+                        <svg class="w-6 h-6 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        下載影片
+                    </button>
+                    <button @click="resetAppState" class="py-3 px-6 text-indigo-600 font-semibold rounded-lg border-2 border-indigo-200 hover:bg-indigo-100 transition-colors duration-300 w-full sm:w-auto inline-flex items-center justify-center">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 2l4 4-4 4"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 11v-1a4 4 0 014-4h14"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 22l-4-4 4-4"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13v1a4 4 0 01-4 4H3"></path></svg>
+                        重新製作
+                    </button>
+                </div>
+            </section>
+            <!-- 載入中畫面 -->
+            <div v-if="isGenerating" class="loading-overlay">
+                <div class="text-center text-white">
+                    <div class="w-20 h-20 border-4 border-indigo-300 border-t-white rounded-full animate-spin mx-auto mb-6"></div>
+                    <p class="text-2xl font-semibold mb-2">請稍候，我們正在為您創作中...</p>
+                    <p class="text-base text-gray-300">這可能需要幾分鐘的時間，取決於您的檔案大小。</p>
+                </div>
+            </div>
+
+            <!-- AI 生成 Modal -->
+            <div v-if="isAIGenerationModalOpen"  class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 z-50 ai-modal-backdrop">
+                <div class="bg-gray-50 rounded-2xl shadow-2xl w-full max-w-6xl h-full max-h-[90vh] flex flex-col" v-if="currentItemForAIGen">
+                    <!-- Header -->
+                    <div class="flex-shrink-0 flex justify-between items-center p-4 border-b border-gray-200">
+                        <h3 class="text-xl font-bold text-gray-800">AI 創作</h3>
+                        <button @click="closeAIGenerationModal" class="text-gray-400 hover:text-gray-600generateVlogthis transition-colors">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+
+                    <!-- Main Content -->
+                    <div class="flex-grow flex h-full overflow-hidden relative">
+                        <!-- Left Panel -->
+                        <div class="panel-resizable bg-white" :class="focusedPanel === 'left' ? 'w-2/3' : 'w-1/3'">
+                            <div class="p-6 h-full overflow-y-auto">
+                                <div class="mb-4">
+                                    <h4 class="text-lg fot-semibold text-gray-700">原圖</h4>
+                                    <div class="mt-2 w-1/2 mx-auto aspect-w-16 aspect-h-9 bg-gray-200 rounded-lg flex items-center justify-center">
+                                        <img :src="currentItemForAIGen.preview" class="max-w-full max-h-full object-contain rounded-md">
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4 class="text-lg font-semibold text-gray-700">加入元素</h4>
+                                    <p class="text-sm text-gray-500 mb-2">為您的照片增添創意元素</p>
+                                    <div class="space-y-4 mt-4">
+                                        <div>
+                                            <label class="font-semibold text-gray-700 text-sm mb-2 block">元素主題</label>
+                                            <select v-model="selectedTheme" class="w-full p-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                                <option v-for="theme in themes" :value="theme.name">{{ theme.label }}</option>
+                                            </select>
+                                        </div>
+                                        <div v-if="selectedTheme">
+                                            <label class="font-semibold text-gray-700 text-sm mb-2 block">試試這些 AI 提示詞！</label>
+                                            <div class="flex flex-wrap gap-2">
+                                                <button v-for="prompt in themePrompts[selectedTheme]" @click="currentItemForAIGen.aiPrompt = prompt" class="prompt-chip">{{ prompt }}</button>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <label class="font-semibold text-gray-700 text-sm mb-2 block">輸入你的創意</label>
+                                            <textarea v-model="currentItemForAIGen.aiPrompt" placeholder="點擊上方建議或自行輸入" rows="2" class="w-full text-sm p-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"></textarea>
+                                        </div>
+                                        <div>
+                                            <button @click="showAdvancedPrompts('element')" class="ask-ai-button">
+                                                <svg v-if="!isGeneratingPrompt" class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 2a1 1 0 011 1v1.158A9.001 9.001 0 0112 4a9.002 9.002 0 017.071 14.585 1 1 0 01-1.414 1.414A7.001 7.001 0 0012 6a7.002 7.002 0 00-6.364 10.322 1 1 0 01-1.272 1.54A9.002 9.002 0 015 3.158V4a1 1 0 11-2 0V3a1 1 0 011-1zm11.707 9.293a1 1 0 010 1.414l-3 3a1 1 0 01-1.414-1.414L14.586 12l-2.293-2.293a1 1 0 011.414-1.414l3 3z" clip-rule="evenodd"></path></svg>
+                                                <span v-if="!isGeneratingPrompt">問 AI</span>
+                                                <div v-else class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto"></div>
+                                            </button>
+                                            <div class="mdt-4 mt-2 text-sm text-gray-500">提示詞越詳細，AI 生成的效果越好！</div>
+                                            <!-- <label class="font-semibold text-gray-700 text-sm mb-2 block">取得更完整的提示詞</label> -->
+                                            <div v-if="advancedPrompts.element.visible" class="mt-2 p-3 bg-indigo-50 rounded-lg">
+                                                <span>中文提示詞</span>
+                                                <textarea v-model="currentItemForAIGen.aiPrompt_zh" :disabled="true" placeholder="AI 的建議將顯示於此..." rows="4" class="w-full text-sm p-2 border border-indigo-200 rounded-md"></textarea>
+                                                <span>英文提示詞</span>
+                                                <textarea v-model="currentItemForAIGen.aiPrompt_eng" placeholder="AI 的建議將顯示於此..." rows="4" class="w-full text-sm p-2 border border-indigo-200 rounded-md"></textarea>                                            
+                                                <div class="mdt-4 mt-2 text-sm text-gray-500">為了提升成果品質，將會以「英文提示詞」作為參數。</div>
+                                            </div>
+                                        </div>
+                                        <div class="pt-2">
+                                            <button @click="generateElementInModal" :disabled="isGeneratingElement" class="generate-button w-full">
+                                                <span v-if="!isGeneratingElement">生成</span>
+                                                <div v-else class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto"></div>
+                                            </button>
+                                        </div>
+                                        <div>
+                                            <div class="w-full aspect-w-16 aspect-h-9 bg-gray-200 rounded-lg flex items-center justify-center relative group">
+                                                <img v-if="currentItemForAIGen.modalGeneratedElement" :src="currentItemForAIGen.modalGeneratedElement" class="w-2/3 mx-auto object-contain rounded-md">
+                                                <button v-if="currentItemForAIGen.modalGeneratedElement" @click="removeGeneratedElement" class="absolute top-2 right-2 bg-gray-700 bg-opacity-50 text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 hover:bg-red-500 transition-all z-10">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>                        
+                        <!-- Sidebar Toggle Button -->
+                        <div class="flex-shrink-0 w-12 flex items-center justify-center bg-gray-100 border-l border-r border-gray-200">
+                            <button @click="focusedPanel = (focusedPanel === 'left' ? 'right' : 'left')" class="sidebar-toggle">
+                                <svg v-if="focusedPanel === 'right'" class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                                </svg>
+                                <svg v-else class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- Right Panel -->
+                        <div class="panel-resizable bg-white" :class="focusedPanel === 'right' ? 'w-2/3' : 'w-1/3'">
+                            <div class="p-6 h-full flex flex-col overflow-y-auto" ref="rightPanelScroller">
+                                <div class="flex-shrink-0 mb-4 space-y-4">
+                                    <h4 class="text-lg font-semibold text-gray-700">讓圖動起來</h4>
+                                    <p class="text-sm text-gray-500">為您的照片注入生命力</p>
+                                </div>
+                                <div class="mb-4">
+                                    <label for="filter-select" class="font-semibold text-gray-700 text-sm mb-2 block">選擇模型</label>
+                                    <select id="filter-select" v-model="selectedModel" class="w-full p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                                        <option value="none">無</option>
+                                        <option value="gemini">Gemini</option>
+                                        <option value="sora">Sora</option>
+                                    </select>
+                                </div>
+                                <div class="flex-grow flex flex-col">
+                                    <div class="mb-4">
+                                        <label class="font-semibold text-gray-700 text-sm mb-2 block">選擇要動畫的圖片</label>
+                                        <div class="grid grid-cols-2 gap-3 mb-4">
+                                            <button @click="currentItemForAIGen.cinemagraphSource = 'original'" class="source-select-button" :class="{'active': currentItemForAIGen.cinemagraphSource === 'original'}">原圖</button>
+                                            <button @click="currentItemForAIGen.cinemagraphSource = 'element'" class="source-select-button" :disabled="!currentItemForAIGen.modalGeneratedElement" :class="{'active': currentItemForAIGen.cinemagraphSource === 'element'}">新圖</button>
+                                        </div>
+                                    </div>
+                                    <div class="flex-grow flex flex-col">
+                                        <div class="w-full aspect-w-16 aspect-h-9 bg-gray-200 rounded-lg flex items-center justify-center relative mb-4 group" ref="cinemagraphPreviewArea">
+                                            <template v-if="currentItemForAIGen.cinemagraphSource">
+                                                <div v-if="isGeneratingCinemagraph" class="absolute inset-0 bg-black bg-opacity-50 flex flex-col items-center justify-center rounded-lg z-10">
+                                                    <div class="w-10 h-10 border-4 border-gray-300 border-t-teal-500 rounded-full animate-spin"></div>
+                                                    <p class="text-white mt-3 font-semibold text-sm">生成中...</p>
+                                                </div>
+                                                <video v-if="currentItemForAIGen.modalGeneratedCinemagraph" :src="currentItemForAIGen.modalGeneratedCinemagraph" class="w-1/2 mx-auto object-contain rounded-md" autoplay loop muted></video>
+                                                <img v-else :src="currentItemForAIGen.cinemagraphSource === 'original' ? currentItemForAIGen.preview : currentItemForAIGen.modalGeneratedElement" class="w-1/2 mx-auto object-contain rounded-md">
+                                                <button v-if="currentItemForAIGen.modalGeneratedCinemagraph" @click="removeGeneratedCinemagraph" class="absolute top-2 right-2 bg-gray-700 bg-opacity-50 text-white rounded-full p-1.5 opacity-0 group-hover:opacity-100 hover:bg-red-500 transition-all z-10">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                                </button>
+                                            </template>
+                                            <p v-else class="text-gray-400 text-sm p-4 text-center">請先選擇要製成動畫的圖片來源</p>
+                                        </div>
+                                        <div v-if="currentItemForAIGen.cinemagraphSource" class="space-y-4">
+                                            <div>
+                                                <label class="font-semibold text-gray-700 text-sm mb-2 block">元素主題</label>
+                                                <select v-model="selectedCinemagraph" class="w-full p-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                                                    <option v-for="cinemagraph in cinemagraphs" :value="cinemagraph.name">{{ cinemagraph.label }}</option>
+                                                </select>
+                                            </div>
+                                            <div v-if="selectedCinemagraph">
+                                                <label class="font-semibold text-gray-700 text-sm mb-2 block">試試這些 AI 提示詞！</label>
+                                                <div class="flex flex-wrap gap-2">
+                                                    <button v-for="cPrompt in cinemagraphPrompts[selectedCinemagraph]" @click="currentItemForAIGen.aiCinemagraphPrompt = cPrompt" class="prompt-chip">{{ cPrompt }}</button>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <label class="font-semibold text-gray-700 text-sm mb-2 block">輸入你的創意</label>
+                                                <textarea v-model="currentItemForAIGen.aiCinemagraphPrompt" placeholder="例：讓雲朵飄動、湖面產生漣漪" rows="2" class="w-full p-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-teal-500 focus:border-teal-500"></textarea>
+                                            </div>
+                                            <div>
+                                                <button @click="showAdvancedPrompts('cinemagraph')" class="ask-ai-button">
+                                                    <svg v-if="!isGeneratingCinemagraphPrompt" class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 2a1 1 0 011 1v1.158A9.001 9.001 0 0112 4a9.002 9.002 0 017.071 14.585 1 1 0 01-1.414 1.414A7.001 7.001 0 0012 6a7.002 7.002 0 00-6.364 10.322 1 1 0 01-1.272 1.54A9.002 9.002 0 015 3.158V4a1 1 0 11-2 0V3a1 1 0 011-1zm11.707 9.293a1 1 0 010 1.414l-3 3a1 1 0 01-1.414-1.414L14.586 12l-2.293-2.293a1 1 0 011.414-1.414l3 3z" clip-rule="evenodd"></path></svg>
+                                                    <span v-if="!isGeneratingCinemagraphPrompt">問 AI</span>
+                                                    <div v-else class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto"></div>
+                                                </button>
+                                                <div class="mdt-4 mt-2 text-sm text-gray-500">提示詞越詳細，AI 生成的效果越好！</div>
+                                                <div v-if="advancedPrompts.cinemagraph.visible" class="mt-2 p-3 bg-indigo-50 rounded-lg">
+                                                    <span>中文提示詞</span>
+                                                    <textarea v-model="currentItemForAIGen.aiCinemagraphPrompt_zh" :disabled="true" placeholder="AI 的建議將顯示於此..." rows="4" class="w-full text-sm p-2 border border-indigo-200 rounded-md"></textarea>
+                                                    <span>英文提示詞</span>
+                                                    <textarea v-model="currentItemForAIGen.aiCinemagraphPrompt_eng" placeholder="AI 的建議將顯示於此..." rows="4" class="w-full text-sm p-2 border border-indigo-200 rounded-md"></textarea>                                            
+                                                    
+                                                    <div class="mdt-4 mt-2 text-sm text-gray-500">為了提升成果品質，將會以「英文提示詞」作為參數。</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div v-if="currentItemForAIGen.cinemagraphSource" class="pt-4 mt-auto">
+                                            <button @click="generateCinemagraphInModal" :disabled="isGeneratingCinemagraph" class="generate-button-teal w-full">
+                                                <span v-if="!isGeneratingCinemagraph">生成</span>
+                                                <div v-else class="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto"></div>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Footer -->
+                    <div class="flex-shrink-0 p-4 border-t border-gray-200 bg-white flex items-center justify-end space-x-3">
+                        <button @click="closeAIGenerationModal" class="cancel-button">取消</button>
+                        <button @click="confirmAISelection" :disabled="!currentItemForAIGen.modalGeneratedElement && !currentItemForAIGen.modalGeneratedCinemagraph" class="confirm-button">
+                            確認
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 圖片/影片放大預覽 Modal -->
+            <div v-if="imagePreviewUrl" @click="closeImagePreview" class="fixed inset-0 bg-gray-900 bg-opacity-80 flex items-center justify-center p-4 z-50">
+                <div class="max-w-4xl max-h-full" @click.stop>
+                    <img :src="imagePreviewUrl" class="max-w-full max-h-[90vh] rounded-lg">
+                </div>
+            </div>
+            <div v-if="videoPreviewUrl" @click="closeVideoPreview" class="fixed inset-0 bg-gray-900 bg-opacity-80 flex items-center justify-center p-4 z-50">
+                <div class="max-w-4xl max-h-full" @click.stop>
+                    <video controls autoplay class="w-full bg-black max-h-[90vh]" :src="videoPreviewUrl">您的瀏覽器不支援影片標籤。</video>
+                </div>
+            </div>
+        </main>
+    </div>
+    {% endverbatim %}
+
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                isGenerating: false, // 新增：用於控制載入動畫
+                generatedVideoUrl: null, // 用於儲存影片 URL 並控制結果區塊的顯示
+                isDragging: false,
+                files: [], 
+                draggedIndex: null,
+                selectedFilter: 'none',
+                selectedAspectRatio: '16:9',
+                aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4'],
+                selectedTransition: null,
+                selectedMusic: null,
+                imagePreviewUrl: null, 
+                videoPreviewUrl: null,
+                musicPrompt: '',
+                isGeneratingAIMusic: false,
+                aiMusic: {},
+                uploadedMusic: null,
+                audioPlayer: new Audio(),
+                currentPlayingMusic: null,
+                
+                // --- AI 生成 Modal 相關狀態 ---
+                isAIGenerationModalOpen: false,
+                currentItemForAIGen: null, // 當前正在編輯的項目
+                isGeneratingElement: false,
+                isGeneratingPrompt: false,
+                isGeneratingCinemagraph: false,
+                isGeneratingCinemagraphPrompt: false,
+                selectedModel: 'none',
+                selectedTheme: 'travel',
+                selectedCinemagraph: 'natrue',
+                focusedPanel: 'left', // 'left' or 'right'
+                // advancedPrompts: {
+                //     element: { visible: false },
+                //     cinemagraph: { visible: false }
+                // },
+
+                // 靜圖生成
+                themes: [
+                    { name: 'travel', label: '旅遊Vlog' },
+                    { name: 'growth', label: '成長紀錄' },
+                    { name: 'wedding', label: '婚禮回憶' },
+                    { name: 'daily', label: '日常分享' }
+                ],
+                themePrompts: {
+                    travel: ['異國風情的圖騰邊框', '閃耀的星空背景', '夢幻的飛機雲', '復古的行李箱貼紙', '燦爛的夕陽地平線'],
+                    growth: ['可愛的彩色氣球', '繽紛的紙飛機軌跡', '閃亮的生日蠟燭', '歡樂的腳印軌跡', '柔和的彩虹光芒'],
+                    wedding: ['浪漫的粉紅泡泡', '閃爍的心型花瓣', '典雅的蕾絲邊框', '溫暖的燭光輝映', '閃爍的鑽戒光芒'],
+                    daily: ['溫馨的咖啡杯蒸汽', '活潑的卡通表情', '明亮的陽光光暈', '可愛的手繪塗鴉', '清新的綠葉點綴']
+                },
+                cinemagraphs: [
+                    { name: 'natrue', label: '自然元素' },
+                    { name: 'people', label: '人物動作' },
+                    { name: 'lively', label: '生活小物' }
+                ],
+                cinemagraphPrompts: {
+                    natrue: ['輕柔飄動的雲朵', '閃爍的星空', '緩緩流動的溪水', '搖曳的花草', '飄落的櫻花'],
+                    people: ['微笑的臉龐', '眨眼的眼睛', '揮動的手勢', '跳動的舞步', '轉動的頭髮'],
+                    lively: ['杯子緩慢升騰蒸汽', '柔和陽光下細微的陰影變化','背景中充滿夢幻的發光粒子', '旗幟隨風飄揚']
+                },
+                builtInMusic: [
+                    { name: '輕鬆小品', style: 'Lo-Fi', url: '/static/musics/music001.mp3' },
+                    { name: '陽光之旅', style: '流行', url: '/static/musics/music002.mp3' },
+                    { name: '溫馨回憶', style: '抒情', url: '/static/musics/music003.mp3' },
+                    { name: '史詩配樂', style: '史詩', url: '/static/musics/music004.mp3' },
+                ],
+                transitionEffects: [
+                    { name: 'fade',label:'淡入淡出'}, 
+                    { name: 'slide',label:'滑動'}, 
+                    { name: 'wipe',label:'擦除'}, 
+                    { name: 'diagbl',label:'模糊擦除'}, 
+                    { name: 'circle',label:'圓形'}
+                ]
+            }, 
+            computed: {
+                // 新增：計算屬性，判斷是否滿足生成影片的條件
+                isReadyToGenerate() {
+                    return this.files.length > 0 && this.selectedTransition && this.selectedMusic;
+                }
+            },
+            methods: {
+                getCookie(name) {
+                    let cookieValue = null;
+                    if (document.cookie && document.cookie !== '') {
+                        const cookies = document.cookie.split(';');
+                        for (let i = 0; i < cookies.length; i++) {
+                            const cookie = cookies[i].trim();
+                            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                                break;
+                            }
+                        }
+                    }
+                    return cookieValue;
+                },
+                onDragOver() { this.isDragging = true; },
+                onDragLeave() { this.isDragging = false; },
+                onDrop(e) {
+                    this.isDragging = false;
+                    this.addFiles(e.dataTransfer.files);
+                },
+                onFileChange(e) { this.addFiles(e.target.files); },
+                addFiles(fileList) {
+                    for (let i = 0; i < fileList.length; i++) {
+                        const file = fileList[i];
+                        const fileType = file.type.startsWith('image/') ? 'image' : (file.type.startsWith('video/') ? 'video' : null);
+                        if (fileType) {
+                            this.files.push({
+                                id: Date.now() + i,
+                                file: file,
+                                name: file.name,
+                                type: fileType,
+                                preview: URL.createObjectURL(file),
+                                aiResult: { url: null, type: null },
+                                // 為每個素材項目添加獨立的 AI Modal 狀態
+                                aiPrompt: '',
+                                aiPrompt_zh: '',
+                                aiPrompt_eng: '',
+                                aiCinemagraphPrompt:'', 
+                                aiCinemagraphPrompt_zh: '',
+                                aiCinemagraphPrompt_eng: '',
+                                modalGeneratedElement: null,
+                                modalGeneratedCinemagraph: null,
+                                cinemagraphSource: null,
+                            });
+                        }
+                    }
+                },
+                addMoreFiles(e) {
+                    this.addFiles(e.target.files);
+                    e.target.value = '';
+                },
+                removeFile(index) {
+                    const fileToRemove = this.files[index];
+                    if (fileToRemove.preview) { URL.revokeObjectURL(fileToRemove.preview); }
+                    if (fileToRemove.aiResult.url) { URL.revokeObjectURL(fileToRemove.aiResult.url); }
+                    if (fileToRemove.modalGeneratedElement) { URL.revokeObjectURL(fileToRemove.modalGeneratedElement); }
+                    if (fileToRemove.modalGeneratedCinemagraph) { URL.revokeObjectURL(fileToRemove.modalGeneratedCinemagraph); }
+                    this.files.splice(index, 1);
+                },
+
+                // --- AI 生成 Modal 的方法 ---
+                openAIGenerationModal(item) {
+                    this.currentItemForAIGen = item;
+                    this.selectedTheme = this.themes[0].name;
+                    this.selectedCinemagraph = this.cinemagraphs[0].name;
+                    this.focusedPanel = 'left';
+                    this.isAIGenerationModalOpen = true;
+                    this.selectedModel = this.selectedModel === 'none' ? 'sora' : this.selectedModel;
+                    this.advancedPrompts = {
+                        element: { visible: item.aiPrompt_eng !== 'none'? true : false },
+                        cinemagraph: { visible: item.aiCinemagraphPrompt_eng !== 'none'? true : false }
+                    };
+                },
+                closeAIGenerationModal() {
+                    this.isAIGenerationModalOpen = false;
+                },
+                showAdvancedPrompts(type) {
+                    this.advancedPrompts[type].visible = true;
+                    if (this.advancedPrompts[type].visible) {
+                        // 模擬向 AI 請求建議
+                        setTimeout(() => {
+                            if (type === 'element') {
+                                this.isGeneratingPrompt= true;
+                                this.currentItemForAIGen.modalGeneratedElement = null;
+                                this.generateAIPrompt('element')
+                            } else {
+                                this.isGeneratingCinemagraphPrompt = true;
+                                this.currentItemForAIGen.modalGeneratedCinemagraph = null;
+                                this.generateAIPrompt('cinemagraph');
+                            }
+                        }, 500);
+                    }
+                },
+                // 問AI:生成更完整的提示詞
+                async generateAIPrompt(type) {
+                    let prompt = '';
+                    if(type == 'element'){
+                        if (!this.currentItemForAIGen || !this.currentItemForAIGen.aiPrompt) {
+                            alert('請先輸入或選擇一個提示詞！');
+                            return;
+                        }
+                        else{
+                            prompt = this.currentItemForAIGen.aiPrompt;
+                        }
+                    } else if(type == 'cinemagraph'){
+                        if (!this.currentItemForAIGen || !this.currentItemForAIGen.aiCinemagraphPrompt) {
+                            alert('請先輸入或選擇一個提示詞！');
+                            return;
+                        }
+                        else{
+                            prompt = this.currentItemForAIGen.aiCinemagraphPrompt;
+                        }
+                    }
+                    console.log(prompt);
+                    const item = this.currentItemForAIGen;
+                    const reader = new FileReader();
+                    reader.readAsDataURL(item.file);
+                    reader.onloadend = async () => {
+                        const base64Image = reader.result;
+                        try {
+                            const response = await fetch(`/photo/edit/2/generate_prompt`, {
+                                method: 'POST',
+                                headers: { 'X-CSRFToken': this.getCookie('csrftoken'), 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ prompt: prompt, image: base64Image,prompt_type:type })
+                            });
+                            const data = await response.json();
+                            if (data.success) {
+                                if(type == 'element'){
+                                    this.currentItemForAIGen.aiPrompt_eng = data.english_prompt;
+                                    this.currentItemForAIGen.aiPrompt_zh = data.chinese_prompt; 
+                                }
+                                else if(type == 'cinemagraph'){
+                                    this.currentItemForAIGen.aiCinemagraphPrompt_eng = data.english_prompt;
+                                    this.currentItemForAIGen.aiCinemagraphPrompt_zh = data.chinese_prompt; 
+                                }
+                                
+                            } else { alert('圖片生成失敗: ' + (data.error || '未知錯誤')); }
+                        } catch (error) {
+                            console.error(error);
+                            alert('網路或伺服器錯誤，請稍後再試。');
+                        } finally { 
+                            this.isGeneratingPrompt = false;
+                            this.isGeneratingCinemagraphPrompt = false;
+                        }
+                    };
+                },
+                // 生成靜態元素圖
+                async generateElementInModal() {
+                    if (!this.currentItemForAIGen || (!this.currentItemForAIGen.aiPrompt && !this.currentItemForAIGen.aiPrompt_eng)) {
+                        alert('請先輸入或選擇一個提示詞！');
+                        return;
+                    }
+                    this.isGeneratingElement = true;
+                    this.currentItemForAIGen.modalGeneratedElement = null;
+                    
+                    const item = this.currentItemForAIGen;
+                    let isAdvence = false;
+                    let prompt = item.aiPrompt;
+
+                    if(this.currentItemForAIGen.aiPrompt_eng){
+                        prompt = item.aiPrompt_eng;
+                        isAdvence = true;
+                    }
+
+                    const reader = new FileReader();
+                    reader.readAsDataURL(item.file);
+
+                    reader.onloadend = async () => {
+                        const base64Image = reader.result;
+                        
+                        try {
+                            const response = await fetch(`/photo/edit/1/generate_scene`, {
+                                method: 'POST',
+                                headers: { 'X-CSRFToken': this.getCookie('csrftoken'), 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ prompt: prompt, image: base64Image, isAdvence:isAdvence  })
+                            });
+                            const data = await response.json();
+                            
+                            if (data.success) {
+                                this.currentItemForAIGen.modalGeneratedElement = data.imageUrl;
+                            } else { alert('圖片生成失敗: ' + (data.error || '未知錯誤')); }
+                        } catch (error) {
+                            console.error(error);
+                            alert('網路或伺服器錯誤，請稍後再試。');
+                        } finally { this.isGeneratingElement = false; }
+                    };
+                },
+                async getBase64FromUrl(url) {
+                    const response = await fetch(url);
+                    const blob = await response.blob();
+                    return new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onloadend = () => resolve(reader.result);
+                        reader.onerror = reject;
+                        reader.readAsDataURL(blob);
+                    });
+                },
+                // 生成動態圖
+                async generateCinemagraphInModal() {
+                    if (!this.currentItemForAIGen || (!this.currentItemForAIGen.aiCinemagraphPrompt && !this.currentItemForAIGen.aiCinemagraphPrompt_eng)) {
+                        alert('請先輸入或選擇一個動態提示詞！');
+                        return;
+                    }
+                    if (!this.currentItemForAIGen.cinemagraphSource) {
+                        alert('請先選擇要動畫的圖片來源！');
+                        return;
+                    }
+                    
+                    try {
+                        let base64Image;
+                        if (this.currentItemForAIGen.cinemagraphSource === 'element' && this.currentItemForAIGen.modalGeneratedElement) {
+                            // 如果來源是新圖，需要從 URL 轉回 base64
+                            base64Image = await this.getBase64FromUrl(this.currentItemForAIGen.modalGeneratedElement);
+                        } else {
+                            // 來源是原圖
+                            base64Image = await new Promise((resolve) => {
+                                const reader = new FileReader();
+                                reader.readAsDataURL(this.currentItemForAIGen.file);
+                                reader.onloadend = () => resolve(reader.result);
+                            });
+                        }
+                        this.isGeneratingCinemagraph = true;
+                        this.currentItemForAIGen.modalGeneratedCinemagraph = null;
+                        
+                        // 新增：捲動到預覽區
+                        this.$nextTick(() => {
+                            const scroller = this.$refs.rightPanelScroller;
+                            const target = this.$refs.cinemagraphPreviewArea;
+                            if (scroller && target) {
+                                scroller.scrollTo({
+                                    top: target.offsetTop - 24, // 24px (p-6) as padding
+                                    behavior: 'smooth'
+                                });
+                            }
+                        });
+
+                        let isAdvence = false;
+                        const item = this.currentItemForAIGen;
+                        let prompt = item.aiCinemagraphPrompt;
+                        
+                        if(item.aiCinemagraphPrompt_eng){
+                            prompt = item.aiCinemagraphPrompt_eng;
+                            isAdvence = true;
+                        }
+                        let response = null;
+                        if(this.selectedModel === 'gemini') {
+                            response = await fetch(`/photo/edit/3/generate_video_gemini`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCookie('csrftoken'), },
+                                body: JSON.stringify({ 
+                                    image: base64Image, 
+                                    prompt: prompt,
+                                    isAdvence:isAdvence
+                                })
+                            });
+                        }
+                        else if(this.selectedModel === 'sora') {
+                            response = await fetch(`/photo/edit/3/generate_video_sora`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.getCookie('csrftoken'), },
+                                body: JSON.stringify({ 
+                                    image: base64Image, 
+                                    prompt: prompt,
+                                    isAdvence:isAdvence
+                                })
+                            });
+                        }
+
+                        const data = await response.json();
+                        if (data.success) { 
+                            console.log(data.videoUrl);
+                            this.currentItemForAIGen.modalGeneratedCinemagraph = data.videoUrl;
+                        } 
+                        else { alert(data.error || '動圖產生失敗'); }
+                    } catch (err) {
+                        console.error(err);
+                        alert('網路錯誤，請檢查主控台。');
+                    } finally { this.isGeneratingCinemagraph = false; }
+                },
+                confirmAISelection() {
+                    if (!this.currentItemForAIGen) return;
+                    
+                    // 智慧判斷：優先帶回動圖
+                    if (this.currentItemForAIGen.modalGeneratedCinemagraph) {
+                        this.currentItemForAIGen.aiResult = {
+                            url: this.currentItemForAIGen.modalGeneratedCinemagraph,
+                            type: 'video'
+                        };
+                    } else if (this.currentItemForAIGen.modalGeneratedElement) {
+                        this.currentItemForAIGen.aiResult = {
+                            url: this.currentItemForAIGen.modalGeneratedElement,
+                            type: 'image'
+                        };
+                    }
+                    
+                    this.closeAIGenerationModal();
+                },
+                // 刪除 AI 生成結果的方法
+                removeGeneratedElement() {
+                    if (!this.currentItemForAIGen) return;
+                    this.currentItemForAIGen.modalGeneratedElement = null;
+                    // 如果動圖的來源是剛被刪除的元素圖，則一併重置
+                    if (this.currentItemForAIGen.cinemagraphSource === 'element') {
+                        this.currentItemForAIGen.cinemagraphSource = null;
+                    }
+                },
+                removeGeneratedCinemagraph() {
+                    if (!this.currentItemForAIGen) return;
+                    this.currentItemForAIGen.modalGeneratedCinemagraph = null;
+                },
+                removeAIResult(item) {
+                    item.aiResult = { url: null, type: null };
+                },
+                
+                // --- 其他方法 ---
+                showImagePreview(url) { this.imagePreviewUrl = url; },
+                closeImagePreview() { this.imagePreviewUrl = null; },
+                showVideoPreview(url) { this.videoPreviewUrl = url; },
+                closeVideoPreview() { this.videoPreviewUrl = null; },
+                dragStart(index) { this.draggedIndex = index; },
+                drop(index) {
+                    if (this.draggedIndex === null || this.draggedIndex === index) return;
+                    const itemToMove = this.files.splice(this.draggedIndex, 1)[0];
+                    this.files.splice(index, 0, itemToMove);
+                    this.draggedIndex = null;
+                },
+                selectBuiltInMusic(music) {
+                    this.selectedMusic = music.name;
+                    this.uploadedMusic = null; // 清除已上傳的音樂
+                },
+                selectUploadedMusic() {
+                    if (this.uploadedMusic) {
+                        this.selectedMusic = this.uploadedMusic.name;
+                    }
+                },
+                onMusicFileChange(e) {
+                    const file = e.target.files[0];
+                    if (file && file.type.startsWith('audio/')) {
+                        if (this.uploadedMusic && this.uploadedMusic.url) {
+                            URL.revokeObjectURL(this.uploadedMusic.url);
+                        }
+                        this.uploadedMusic = {
+                            name: file.name,
+                            url: URL.createObjectURL(file),
+                            file: file
+                        };
+                        this.selectedMusic = this.uploadedMusic.name; // 自動選擇剛上傳的音樂
+                    }
+                },
+                toggleMusicPlay(url, name) {
+                    if (this.currentPlayingMusic === name && !this.audioPlayer.paused) {
+                        this.audioPlayer.pause();
+                    } else {
+                        if (this.currentPlayingMusic) { this.audioPlayer.pause(); }
+                        this.audioPlayer.src = url;
+                        this.audioPlayer.play();
+                        this.currentPlayingMusic = name;
+                    }
+                },
+                async generateVlog() {
+                    // 檢查條件是否滿足，雖然按鈕已禁用，但做雙重保險
+                    if (!this.isReadyToGenerate) {
+                        alert('請完成所有必要設定！');
+                        return;
+                    }
+                    
+                    this.isGenerating = true; // 顯示載入動畫
+
+                    const formData = new FormData();
+                    const mediaPromises = this.files.map(async (item, index) => {
+                        const originalName = item.file ? item.file.name : (item.name || 'file');
+                        if (item.aiResult.url) {
+                            try {
+                                const response = await fetch(item.aiResult.url);
+                                const blob = await response.blob();
+                                const fileExtension = item.aiResult.type === 'video' ? 'mp4' : 'jpg';
+                                // 建立一個乾淨且可排序的檔名
+                                const cleanFilename = `vlogitem_${index}.${fileExtension}`;
+                                formData.append('new_media', blob, `ai_media_${index}.${cleanFilename}`);
+                            } catch (error) {
+                                console.error('無法從 AI 結果 URL 轉換檔案:', error);
+                            }
+                        } else {
+                            const extension = originalName.split('.').pop() || 'tmp';
+                            // 建立一個乾淨且可排序的檔名
+                            const cleanFilename = `vlogitem_${index}.${extension}`;
+                            formData.append('new_media', item.file, `media_${index}.${item.file.name.split('.').pop()}`);
+                        }
+                    });
+                    await Promise.all(mediaPromises);
+
+                    formData.append('transition', this.selectedTransition.name);
+                    formData.append('filter', this.selectedFilter);
+                    formData.append('ratio', this.selectedAspectRatio);
+
+                    if (this.uploadedMusic && this.selectedMusic === this.uploadedMusic.name) {
+                        formData.append('music', this.uploadedMusic.file);
+                    } else {
+                        let musicInfo = this.builtInMusic.find(m => m.name === this.selectedMusic);
+                        if (musicInfo) {
+                            formData.append('music_url', musicInfo.url);
+                        }
+                    }
+
+                    try {
+                        const response = await fetch('/photo/edit/2/generate_video', {
+                            method: 'POST',
+                            headers: { 'X-CSRFToken': this.getCookie('csrftoken') },
+                            body: formData,
+                        });
+                        const result = await response.json();
+                        
+                        if (result.success) { 
+                            this.generatedVideoUrl = result.videoUrl;
+                            // 新增：平滑捲動到結果區塊
+                            this.$nextTick(() => {
+                                const resultElement = document.getElementById('step5-result');
+                                if (resultElement) {
+                                    resultElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                }
+                            });
+                        } else {
+                            alert('影片生成失敗: ' + (result.error || '未知錯誤'));
+                        }
+                    } catch (error) {
+                        console.error('影片生成過程中發生錯誤:', error);
+                        alert(`影片生成失敗：${error.message}。`);
+                    } finally {
+                        this.isGenerating = false; // 隱藏載入動畫
+                    }
+                },
+                downloadVideo() {
+                    if (!this.generatedVideoUrl) return;
+                    const link = document.createElement('a');
+                    link.href = this.generatedVideoUrl;
+                    link.download = 'my-vlog.mp4';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                },
+                resetAppState() {
+                    this.files.forEach(file => {
+                        if (file.preview && file.preview.startsWith('blob:')) {
+                            URL.revokeObjectURL(file.preview);
+                        }
+                    });
+                    this.files = [];
+                    this.selectedFilter = 'none';
+                    this.selectedAspectRatio = '16:9';
+                    this.selectedTransition = null;
+                    this.selectedMusic = null;
+                    if (this.uploadedMusic && this.uploadedMusic.url) {
+                        URL.revokeObjectURL(this.uploadedMusic.url);
+                    }
+                    this.uploadedMusic = null;
+                    this.audioPlayer.pause();
+                    this.currentPlayingMusic = null;
+                    this.generatedVideoUrl = '';
+                    window.scrollTo(0, 0); // 回到頁面頂部
+                }
+            }
+        });
+    </script>
+</body>
+</html>

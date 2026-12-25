@@ -1,0 +1,427 @@
+
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <title>測試專案 - {{ obj.project_code|default:obj.name }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 16px; max-width:760px; margin:auto; }
+    textarea { width:100%; box-sizing:border-box; padding:8px; font-size:14px; }
+    .examples { margin-top:12px; }
+    .example-item { padding:8px; border-radius:6px; margin-bottom:6px; cursor:pointer; border:1px dashed #ccc; }
+    .example-item:hover { background:#f3f3f3; }
+    button { padding:8px 12px; border:0; border-radius:6px; background:#2c3e50; color:#fff; }
+    #result { margin-top:12px; padding:10px; border-radius:6px; background:#fafafa; border:1px solid #eee; white-space:pre-wrap; }
+
+    /* Button-like link styles */
+    .btn { display:inline-flex; align-items:center; gap:6px; padding:8px 12px; border-radius:6px; text-decoration:none; font-size:14px; }
+    .btn-secondary { background:#6c757d; color:#fff; }
+    .btn-secondary:hover { background:#5a6268; }
+
+
+    /* 響應式：窄螢幕改為上下堆疊 */
+    @media (max-width: 800px) {
+      .result-container {
+        flex-direction: column;
+      }
+      .image-column {
+        max-width: 100%;
+      }
+    }
+    </style>
+</head>
+<body>
+  <h2>{{ obj.name }}</h2>
+
+  <label for="question">故事（可直接鍵入或點下方範例帶入）：</label>
+  <textarea id="question" rows="4" placeholder="輸入問題..."></textarea>
+  <div style="margin-top:8px;">
+    <button id="sendBtn" onclick="sendTest()">送出測試</button>
+    <a href="javascript:history.back()" class="btn btn-secondary" style="margin-left:8px;">
+      ← 回上頁
+    </a>
+
+
+
+
+  
+  </div>
+
+  <div class="examples">
+    <h4>範例提示詞</h4>
+    {% if examples %}
+      {% for ex in examples %}
+        <div class="example-item" onclick="pickExample('{{ ex|escapejs|slice:':2000'|safe }}')">{{ ex }}</div>
+      {% endfor %}
+    {% else %}
+      <p style="color:#666">此專案尚未設定任何範例提示詞。</p>
+    {% endif %}
+  </div>
+  
+  <h4>回答</h4>
+  
+<div class="result-column">
+  <div id="result" aria-live="polite" style="display:none;"></div>
+
+  <!-- 按鈕放在 #result 正下方 -->
+  <div id="image-tools" style="margin-top:8px; display:none;">
+    <button id="genImgBtn" onclick="generateImage()">產生圖片</button>
+  </div>
+</div>
+
+<div id="image-output" style="margin-top:12px; display:none;">
+  <!-- 圖片區 -->
+  <img id="genImage" alt="生成圖片" width="950" height="500" style="display:block; object-fit: contain;" />
+  <div style="margin-top:6px;">
+    <!-- 下載圖片的連結（注意 id 改名） -->
+    <a id="downloadImageLink" class="btn btn-secondary" download="generated.png">下載圖片</a>
+  </div>
+
+  <!-- 影片產生按鈕 -->
+  <div style="margin-top:12px;">
+    <button id="genVideoSoraBtn" class="btn btn-secondary" onclick="generateVideoSora()">產生影片Sora</button>
+  </div>
+  <div style="margin-top:12px;">
+    <button id="genVideoGeminiBtn" class="btn btn-secondary" onclick="generateVideoGemini()">產生影片Gemini</button>
+  </div>
+
+  <!-- 影片顯示區（預設隱藏，產生完成後顯示） -->
+  <div id="video-outputSora" style="display:none;">
+    <h4>生成的影片Sora</h4>
+    {% comment %} <video id="genVideo" width="500" height="500" controls></video> {% endcomment %}
+    <video id="genVideoSora" width="950" height="500" controls style="object-fit: contain;"></video>
+    <br>
+    <a id="downloadVideoLinkSora" href="#" class="btn btn-primary" download>下載影片Sora</a>
+  </div>
+  <div id="video-outputGemini" style="display:none;">
+    <h4>生成的影片Gemini</h4>
+    {% comment %} <video id="genVideo" width="500" height="500" controls></video> {% endcomment %}
+    <video id="genVideoGemini" width="950" height="500" controls style="object-fit: contain;"></video>
+    <br>
+    <a id="downloadVideoLinkGemini" href="#" class="btn btn-primary" download>下載影片Gemini</a>
+  </div>
+
+
+
+
+</div>
+   
+<script>
+// 1) pickExample: 帶入上方欄位（並 focus）
+function pickExample(text) {
+  document.getElementById('question').value = text;
+  document.getElementById('question').focus();
+}
+
+// 2) 取得 CSRF token（cookie）
+function getCookie(name) {
+  const match = document.cookie.match(new RegExp('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)'));
+  return match ? decodeURIComponent(match.pop()) : null;
+}
+
+// 3) sendTest: AJAX POST to test_api
+async function sendTest() {
+  const q = document.getElementById('question').value.trim();
+  if (!q) { alert('請輸入問題'); return; }
+
+  const btn = document.getElementById('sendBtn');
+  btn.disabled = true;
+  btn.textContent = '送出中...';
+
+  try {
+    const resp = await fetch("{% url 'project_test_api' pk=obj.pk %}", {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        'X-CSRFToken': getCookie('csrftoken'),
+      },
+      body: new URLSearchParams({ question: q }).toString(),
+      credentials: 'same-origin'
+    });
+
+    const data = await resp.json();
+    if (!resp.ok) {
+      alert(data.error || '伺服器錯誤');
+      return;
+    }
+
+    const resultEl = document.getElementById('result');
+    resultEl.style.display = 'block';
+    resultEl.textContent = data.answer;
+    // 顯示產生圖片按鈕
+    document.getElementById('image-tools').style.display = 'block';
+  } catch (err) {
+    console.error(err);
+    alert('網路錯誤，請稍後再試');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '送出測試';
+  }
+}
+
+// 4) 從 result 中抓 img_prompt（支援常見格式，如 "img_prompt: ...." 或 JSON 欄位）
+function extractMjPromptFromResult(text) {
+  let t = text.trim();
+  // 若包含程式碼區塊，取出第一個 ```...``` 的內容（優先 json 區塊）
+  const fenceJson = t.match(/```\s*json\s*\n([\s\S]*?)```/i);
+  if (fenceJson) {
+    t = fenceJson[1].trim();
+  } else {
+    const fence = t.match(/```\s*\n([\s\S]*?)```/);
+    if (fence) t = fence[1].trim();
+  }
+
+  // 1) img_prompt: xxx（取到行尾）
+  const m1 = t.match(/img_prompt\s*[:：]\s*(.+)/i);
+  if (m1) return m1[1].trim();
+
+  // 2) 嘗試 JSON 解析
+  try {
+    const obj = JSON.parse(t);
+    if (obj && obj.img_prompt) return String(obj.img_prompt);
+  } catch (_) {}
+
+  // 3) 萬用正則從全文抓 "img_prompt": "..."
+  const m2 = t.match(/"img_prompt"\s*:\s*"([\s\S]*?)"/i);
+  if (m2) return m2[1].trim();
+
+  return '';
+}
+function extractVideoPromptFromResult(text) {
+  let t = text.trim();
+  // 若包含程式碼區塊，取出第一個 ```...``` 的內容（優先 json 區塊）
+  const fenceJson = t.match(/```\s*json\s*\n([\s\S]*?)```/i);
+  if (fenceJson) {
+    t = fenceJson[1].trim();
+  } else {
+    const fence = t.match(/```\s*\n([\s\S]*?)```/);
+    if (fence) t = fence[1].trim();
+  }
+
+  // 1) img_prompt: xxx（取到行尾）
+  const m1 = t.match(/Video_prompt\s*[:：]\s*(.+)/i);
+  if (m1) return m1[1].trim();
+
+  // 2) 嘗試 JSON 解析
+  try {
+    const obj = JSON.parse(t);
+    if (obj && obj.Video_prompt) return String(obj.Video_prompt);
+  } catch (_) {}
+
+  // 3) 萬用正則從全文抓 "img_prompt": "..."
+  const m2 = t.match(/"Video_prompt"\s*:\s*"([\s\S]*?)"/i);
+  if (m2) return m2[1].trim();
+
+  return '';
+}
+
+
+let lastVideoObjectUrl = null; // 若使用 blob URL，方便釋放
+let lastGeneratedImageBase64 = null; // 新增：存圖片 base64
+
+// 5) 呼叫後端產生圖片
+async function generateImage() {
+  const resultText = document.getElementById('result').textContent || '';
+  const mjPrompt = extractMjPromptFromResult(resultText);
+  if (!mjPrompt) { alert('找不到 img_prompt'); return; }
+
+  const btn = document.getElementById('genImgBtn');
+  btn.disabled = true;
+  btn.textContent = '產生中...';
+  try {
+    const resp = await fetch("{% url 'project_generate_image_api' pk=obj.pk %}", {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        'X-CSRFToken': getCookie('csrftoken'),
+      },
+      body: new URLSearchParams({ img_prompt: mjPrompt }).toString(),
+    });
+    const data = await resp.json();
+    if (!resp.ok) { alert(data.error || '圖片產生失敗'); return; }
+
+    // 記錄圖片 base64，之後產影片要用
+    lastGeneratedImageBase64 = data.image_base64 || null;
+
+    const dataUrl = `data:${data.content_type || 'image/png'};base64,${data.image_base64}`;
+    document.getElementById('genImage').src = dataUrl;
+    document.getElementById('downloadImageLink').href = dataUrl;
+    document.getElementById('image-output').style.display = 'block';
+  } catch (err) {
+    console.error(err);
+    alert('網路錯誤');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '產生圖片';
+  }
+}
+
+async function generateVideoSora() {
+  const resultText = document.getElementById('result').textContent || '';
+  const mjPrompt = extractVideoPromptFromResult(resultText);
+  if (!mjPrompt) { alert('找不到 prompt'); return; }
+  if (!lastGeneratedImageBase64) { alert('請先產生圖片'); return; }
+
+  const btn = document.getElementById('genVideoSoraBtn');
+  btn.disabled = true;
+  btn.textContent = '產生中...';
+
+  try {
+      const resp = await fetch("{% url 'project_generate_video_api_sora' pk=obj.pk %}", {
+          method: 'POST',
+          headers: {
+              'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+              'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: new URLSearchParams({
+              prompt: mjPrompt,
+              imageBase64: lastGeneratedImageBase64,
+              mimeType: "image/png"
+          }).toString(),
+      });
+
+      const data = await resp.json();
+      if (!resp.ok) { 
+          alert(data.error || '影片產生失敗'); 
+          // 處理錯誤情況，隱藏影片區域並清空 src
+          document.getElementById('video-outputSora').style.display = 'none';
+          document.getElementById('genVideoSora').src = '';
+          return; 
+      }
+
+      // 從 JSON 響應中取得下載連結
+      const downloadLink = data.downloadLink; 
+
+      const videoEl = document.getElementById('genVideoSora');
+      const dl = document.getElementById('downloadVideoLinkSora');
+
+      // 將下載連結賦予 video 標籤的 src 屬性
+      videoEl.src = downloadLink; 
+      // 將下載連結賦予下載按鈕的 href 屬性
+      dl.href = downloadLink;
+
+      // 顯示影片區域
+      document.getElementById('video-outputSora').style.display = 'block';
+
+      // 選擇性：新增一個下載按鈕的下載屬性，讓瀏覽器自動命名檔案
+      const fileName = downloadLink.split('/').pop();
+      dl.download = fileName;
+
+  } catch (err) {
+      console.error(err);
+      alert('網路錯誤');
+  } finally {
+      btn.disabled = false;
+      btn.textContent = '產生影片Sora';
+  }
+}
+async function generateVideoGemini() {
+  const resultText = document.getElementById('result').textContent || '';
+  const mjPrompt = extractVideoPromptFromResult(resultText);
+  if (!mjPrompt) { alert('找不到 prompt'); return; }
+  if (!lastGeneratedImageBase64) { alert('請先產生圖片'); return; }
+
+  const btn = document.getElementById('genVideoGeminiBtn');
+  btn.disabled = true;
+  btn.textContent = '產生中...';
+
+  try {
+      const resp = await fetch("{% url 'project_generate_video_api_gemini' pk=obj.pk %}", {
+          method: 'POST',
+          headers: {
+              'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+              'X-CSRFToken': getCookie('csrftoken'),
+          },
+          body: new URLSearchParams({
+              prompt: mjPrompt,
+              imageBase64: lastGeneratedImageBase64,
+              mimeType: "image/png"
+          }).toString(),
+      });
+
+      const data = await resp.json();
+      if (!resp.ok) { 
+          alert(data.error || '影片產生失敗'); 
+          // 處理錯誤情況，隱藏影片區域並清空 src
+          document.getElementById('video-outputGemini').style.display = 'none';
+          document.getElementById('genVideoGemini').src = '';
+          return; 
+      }
+
+      // 從 JSON 響應中取得下載連結
+      const downloadLink = data.downloadLink; 
+
+      const videoEl = document.getElementById('genVideoGemini');
+      const dl = document.getElementById('downloadVideoLinkGemini');
+
+      // 將下載連結賦予 video 標籤的 src 屬性
+      videoEl.src = downloadLink; 
+      // 將下載連結賦予下載按鈕的 href 屬性
+      dl.href = downloadLink;
+
+      // 顯示影片區域
+      document.getElementById('video-outputGemini').style.display = 'block';
+
+      // 選擇性：新增一個下載按鈕的下載屬性，讓瀏覽器自動命名檔案
+      const fileName = downloadLink.split('/').pop();
+      dl.download = fileName;
+
+  } catch (err) {
+      console.error(err);
+      alert('網路錯誤');
+  } finally {
+      btn.disabled = false;
+      btn.textContent = '產生影片Gemini';
+  }
+}
+
+
+
+document.getElementById("generateVideoBtn").addEventListener("click", async () => {
+  const projectId = "{{ project.id }}";   // Django context 傳進來的 project ID
+  const prompt = "{{ video_prompt|escapejs }}"; // 直接抓後端給的 video_prompt
+  const imageBase64 = lastGeneratedImageBase64 || ""; // 用之前產生的圖片 base64
+
+  if (!imageBase64) {
+      alert("請先產生圖片再產生影片！");
+      return;
+  }
+
+  try {
+      const res = await fetch(`/projects/${projectId}/generate_video/`, {
+          method: "POST",
+          headers: {
+              "Content-Type": "application/x-www-form-urlencoded"
+          },
+          body: new URLSearchParams({
+              prompt: prompt,
+              imageBase64: imageBase64,
+              mimeType: "image/png"
+          })
+      });
+
+      const data = await res.json();
+
+      if (data.downloadLink) {
+          const video = document.getElementById("generatedVideo");
+          video.src = data.downloadLink;
+          video.style.display = "block";
+
+          const dl = document.getElementById("downloadLink");
+          dl.href = data.downloadLink;
+          dl.download = "generated.mp4";
+          dl.style.display = "inline-block";
+      } else {
+          alert("產生影片失敗：" + (data.error || "未知錯誤"));
+      }
+
+  } catch (err) {
+      console.error(err);
+      alert("系統錯誤，請查看 Console log");
+  }
+});
+
+</script>
+</body>
+</html>

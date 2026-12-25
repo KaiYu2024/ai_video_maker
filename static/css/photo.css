@@ -1,0 +1,245 @@
+@import url('https://www.google.com/search?q=https://fonts.googleapis.com/css2%3Ffamily%3DInter:wght%40400%3B500%3B600%3B700%3B800%26display%3Dswap');
+[v-cloak] {
+    display: none;
+}
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: #f8fafc; /* Tailwind gray-50 */
+}
+.container {
+    max-width: 1000px;
+}
+.step-card {
+    background-color: white;
+    border-radius: 1.5rem; /* 更大的圓角 */
+    padding: 2.5rem;
+    box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.05), 0 8px 10px -6px rgb(0 0 0 / 0.05);
+    margin-bottom: 3rem;
+    transition: all 0.3s ease-in-out;
+    border: 1px solid #e5e7eb;
+}
+.step-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid #e5e7eb;
+}
+.step-number {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background-color: #4f46e5;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    font-weight: bold;
+    margin-right: 1.5rem;
+    flex-shrink: 0;
+}
+.step-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #111827;
+}
+
+/* 檔案上傳區域 */
+.file-uploader {
+    border: 3px dashed #d1d5db;
+    transition: all 0.3s ease;
+}
+.file-uploader.dragover {
+    border-color: #4f46e5;
+    background-color: #eef2ff;
+}
+/* 縮圖 */
+.thumbnail {
+    width: 100%;
+    height: 10rem;
+    object-fit: cover;
+    border-radius: 0.75rem;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+/* 主操作按鈕 */
+.main-action-button {
+    padding: 1rem 2rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    border-radius: 0.75rem;
+    background-color: #4f46e5;
+    color: white;
+    box-shadow: 0 4px 14px 0 rgba(79, 70, 229, 0.39);
+    transition: all 0.3s ease-in-out;
+}
+.main-action-button:hover {
+    background-color: #4338ca;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px 0 rgba(79, 70, 229, 0.45);
+}
+.main-action-button:disabled {
+    background-color: #a5b4fc;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+/* 音樂選項 */
+.music-item {
+    cursor: pointer;
+    transition: all 0.2s ease;
+    border-radius: 0.75rem;
+}
+.music-item.selected {
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
+    transform: translateY(-2px);
+}
+/* 載入動畫覆蓋層 */
+.loading-overlay {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(17, 24, 39, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    backdrop-filter: blur(4px);
+}
+
+/* --- AI 創作工房 Modal 全新樣式 --- */
+
+.ai-modal-backdrop {
+    backdrop-filter: blur(4px);
+}
+
+/* 提示詞按鈕 */
+.prompt-chip {
+    padding: 6px 12px;
+    font-size: 13px;
+    background-color: #ffffff;
+    border: 1px solid #d1d5db; /* gray-300 */
+    border-radius: 9999px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.prompt-chip:hover {
+    background-color: #eef2ff; /* indigo-50 */
+    border-color: #a5b4fc; /* indigo-300 */
+    color: #4338ca; /* indigo-800 */
+}
+
+/* 問 AI 按鈕 */
+.ask-ai-button, .ask-ai-button-teal {
+    display: inline-flex;
+    align-items: center;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+.ask-ai-button {
+    background-color: #eef2ff; /* indigo-50 */
+    color: #4338ca; /* indigo-800 */
+}
+.ask-ai-button:hover {
+    background-color: #e0e7ff; /* indigo-100 */
+}
+.ask-ai-button-teal {
+    background-color: #f0fdfa; /* teal-50 */
+    color: #115e59; /* teal-800 */
+}
+.ask-ai-button-teal:hover {
+    background-color: #ccfbf1; /* teal-100 */
+}
+
+/* 生成按鈕 */
+.generate-button, .generate-button-teal, .confirm-button, .cancel-button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: 600;
+    color: white;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+}
+.generate-button {
+    background-color: #4f46e5; /* indigo-600 */
+    color: white;
+}
+.generate-button:hover:not(:disabled) {
+    background-color: #4338ca; /* indigo-700 */
+}
+.generate-button-teal {
+    background-color: #0d9488; /* teal-600 */
+    color: white;
+}
+.generate-button-teal:hover:not(:disabled) {
+    background-color: #0f766e; /* teal-700 */
+}
+
+/* 帶回主畫面按鈕 */
+.confirm-button {
+    background-color: #16a34a; /* green-600 */
+    color: white;
+}
+.confirm-button:hover:not(:disabled) {
+    background-color: #15803d; /* green-700 */
+}
+/* 取消按鈕 */
+.cancel-button {
+    background-color: #f1f5f9; /* slate-100 */
+    color: #475569; /* slate-600 */
+    border: 1px solid #e2e8f0; /* slate-200 */
+}
+.cancel-button:hover:not(:disabled) {
+    background-color: #e2e8f0; /* slate-200 */
+}
+
+/* 所有按鈕的 Disabled 狀態 */
+.generate-button:disabled, .generate-button-teal:disabled, .confirm-button:disabled, .source-select-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+/* 動圖來源選擇按鈕 */
+.source-select-button {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+    border: 1px solid #d1d5db; /* gray-300 */
+    border-radius: 0.5rem;
+    font-weight: 600;
+    color: #4b5563; /* gray-600 */
+    background-color: white;
+    transition: all 0.2s ease;
+}
+.source-select-button:hover:not(:disabled) {
+    border-color: #a5b4fc; /* indigo-300 */
+    background-color: #f5f3ff;
+}
+.source-select-button.active {
+    border-color: #4f46e5; /* indigo-600 */
+    background-color: #eef2ff; /* indigo-100 */
+    color: #3730a3; /* indigo-800 */
+    box-shadow: 0 0 0 2px #c7d2fe; /* ring */
+}
+/* 側邊欄切換按鈕 */
+.sidebar-toggle {
+    width: 40px;
+    height: 40px;
+    border-radius: 9999px;
+    background-color: white;
+    color: #4f46e5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #e0e7ff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    transition: all 0.2s ease;
+}
+.sidebar-toggle:hover {
+    background-color: #eef2ff;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}

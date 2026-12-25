@@ -1,0 +1,255 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <title>首頁(home)</title>
+    <link rel="stylesheet" href="{% static 'css/login.css' %}">
+    <style>
+      body {
+        /* 使用星云状的动态渐变背景 */
+        background: 
+          radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%),
+          radial-gradient(ellipse at top, #0d121b 0%, transparent 40%),
+          radial-gradient(ellipse at center, #1a2a4a 0%, transparent 40%);
+        background-size: 
+          100% 100%, 
+          150% 150%, 
+          200% 200%;
+        background-repeat: no-repeat;
+        animation: nebulaMove 30s ease-in-out infinite alternate;
+        overflow-x: hidden;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      
+      @keyframes nebulaMove {
+        0% {
+          background-size: 
+            100% 100%, 
+            150% 150%, 
+            200% 200%;
+          background-position: 
+            0 0,
+            0 0,
+            0 0;
+        }
+        50% {
+          background-size: 
+            110% 110%, 
+            140% 140%, 
+            190% 190%;
+          background-position: 
+            10% 10%,
+            -10% 10%,
+            10% -10%;
+        }
+        100% {
+          background-size: 
+            100% 100%, 
+            150% 150%, 
+            200% 200%;
+          background-position: 
+            0 0,
+            0 0,
+            0 0;
+        }
+      }
+      
+      /* 星点装饰 */
+      .stars {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: -1;
+      }
+      
+      .star {
+        position: absolute;
+        background-color: white;
+        border-radius: 50%;
+        animation: twinkle var(--duration, 5s) infinite ease-in-out;
+      }
+      
+      @keyframes twinkle {
+        0%, 100% { opacity: 0.2; }
+        50% { opacity: 1; }
+      }
+      
+      .main {
+        text-align: center;
+        padding: 50px 20px;
+        background: rgba(10, 20, 30, 0.7);
+        border: 1px solid rgba(0, 255, 255, 0.3);
+        border-radius: 10px;
+        box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+        max-width: 600px;
+        backdrop-filter: blur(10px);
+        animation: float 6s ease-in-out infinite;
+      }
+      
+      @keyframes float {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-10px); }
+      }
+      
+      .welcome-message {
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        padding: 0;
+      }
+      
+      .welcome-message h2 {
+        color: #0ff;
+        font-family: 'Orbitron', sans-serif;
+        margin-bottom: 20px;
+        text-shadow: 0 0 10px #0ff, 0 0 20px #0ff;
+        font-size: 2rem;
+      }
+      
+      .auth-links {
+        margin-top: 20px;
+      }
+      
+      .auth-links a {
+        display: inline-block;
+        padding: 12px 25px;
+        background: transparent;
+        color: #0ff;
+        border: 2px solid #0ff;
+        border-radius: 30px;
+        font-family: 'Orbitron', sans-serif;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        text-decoration: none;
+        margin: 10px;
+        box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+      }
+      
+      .auth-links a:hover {
+        background: rgba(0, 255, 255, 0.2);
+        box-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+        transform: translateY(-2px);
+      }
+      
+      .features {
+        margin-top: 30px;
+        color: #fff;
+      }
+      
+      .features h3 {
+        color: #f0f;
+        font-family: 'Orbitron', sans-serif;
+        text-shadow: 0 0 10px #f0f;
+        margin-bottom: 15px;
+      }
+      
+      .features ul {
+        list-style: none;
+        padding: 0;
+        text-align: left;
+        max-width: 400px;
+        margin: 0 auto;
+      }
+      
+      .features li {
+        padding: 10px;
+        margin: 10px 0;
+        background: rgba(0, 255, 255, 0.1);
+        border: 1px solid rgba(0, 255, 255, 0.3);
+        border-radius: 5px;
+        position: relative;
+        overflow: hidden;
+      }
+      
+      .features li:before {
+        content: "✦";
+        color: #0ff;
+        margin-right: 10px;
+        text-shadow: 0 0 5px #0ff;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 星点装饰 -->
+    <div class="stars" id="stars"></div>
+    
+    <!-- Main -->
+    <div class="main">
+      <div class="welcome-message">
+        <h2>歡迎來到 AI 影片創作平台</h2>
+        <p>使用最先進的人工智慧技術，輕鬆創作專業級影片內容</p>
+        
+        <div class="auth-links">
+          {% if user.is_authenticated %}
+            <p>
+              哈囉，{{ user.username }}！
+            </p>
+            <a href="{% url 'menu' %}">進入控制台</a>
+            <a href="{% url 'logout' %}">登出</a>
+          {% else %}
+            <a href="{% url 'login' %}">登入</a>
+            <a href="{% url 'menu' %}">參觀控制台</a>
+          {% endif %}
+        </div>
+      </div>
+      
+      <div class="features">
+        <h3>平台特色</h3>
+        <ul>
+          <li>AI 腳本自動生成</li>
+          <li>智能角色設計</li>
+          <li>場景自動構建</li>
+          <li>一鍵影片生成</li>
+          <li>多種風格選擇</li>
+        </ul>
+      </div>
+    </div>
+    
+    <script>
+      // 创建动态星点背景
+      document.addEventListener('DOMContentLoaded', function() {
+        const starsContainer = document.getElementById('stars');
+        const starCount = 200;
+        
+        for (let i = 0; i < starCount; i++) {
+          const star = document.createElement('div');
+          star.classList.add('star');
+          
+          // 随机大小
+          const size = Math.random() * 3;
+          star.style.width = `${size}px`;
+          star.style.height = `${size}px`;
+          
+          // 随机位置
+          star.style.left = `${Math.random() * 100}%`;
+          star.style.top = `${Math.random() * 100}%`;
+          
+          // 随机动画延迟和持续时间
+          star.style.setProperty('--duration', `${Math.random() * 5 + 3}s`);
+          star.style.animationDelay = `${Math.random() * 5}s`;
+          
+          // 随机颜色（青色或洋红色）
+          if (Math.random() > 0.5) {
+            star.style.backgroundColor = '#0ff';
+            star.style.boxShadow = '0 0 5px #0ff, 0 0 10px #0ff';
+          } else {
+            star.style.backgroundColor = '#f0f';
+            star.style.boxShadow = '0 0 5px #f0f, 0 0 10px #f0f';
+          }
+          
+          starsContainer.appendChild(star);
+        }
+      });
+    </script>
+  </body>
+</html>

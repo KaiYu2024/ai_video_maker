@@ -1,0 +1,139 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GenClip | 生成式 AI 短影音製作</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <style>
+        /* 定義飽和專業藍 (Saturated Professional Blue) 及其變體 */
+        :root {
+            --color-blue-50: #f7f9f7;
+            --color-blue-100: #e6f0ff; /* 淺色背景：極淺的藍色光暈 */
+            --color-blue-500: #007AFF; /* 主點綴色：飽和專業藍 */
+            --color-blue-700: #005bb5; /* 暗色點綴：更深的飽和藍 */
+        }
+
+        /* 自定義 Tailwind 顏色 */
+        .text-blue { color: var(--color-blue-500); }
+        .bg-blue-100 { background-color: var(--color-blue-100); }
+        .border-blue-500 { border-color: var(--color-blue-500); }
+        
+        /* 使用 Inter 字體 */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fcfcfc; /* 接近純白，但更柔和 */
+        }
+
+        /* 卡片 Hover 效果 */
+        .module-card {
+            transition: all 0.3s ease-in-out;
+            box-shadow: 0 0 0 1px #e5e7eb; /* 極細淺灰邊框 */
+            cursor: pointer;
+        }
+
+        .module-card:hover {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1), 0 0 0 2px var(--color-blue-500); /* 向上抬升的微弱陰影 + 飽和藍邊框 */
+            transform: translateY(-4px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4 sm:p-8">
+
+    <div class="w-full max-w-5xl text-gray-900">
+        <div class="text-right mb-16">
+          {% if user.is_authenticated %}
+            <span>歡迎，{{ user.username }}！</span>
+            <a href="{% url 'logout' %}">登出 <i class="fas fa-sign-out-alt"></i></a>
+          {% else %}
+            <a href="{% url 'login' %}">登入 <i class="fas fa-sign-in-alt"></i></a>
+          {% endif %}
+        </div>
+        <!-- 標題區塊 -->
+        <header class="text-center mb-16">
+            <h1 class="text-6xl font-extrabold tracking-tight mb-4">
+              <span><img src="{% static 'images/brand.png' %}" alt="GenClip Logo" width="50%" style="display: block;margin-left: auto;margin-right: auto;"/></span>  
+              Gen<span class="text-blue">Clip</span>
+            </h1>
+            <p class="text-xl text-gray-500 max-w-2xl mx-auto">
+                運用 AI 驅動您的創意：極速、精準、模組化的短影音生成平台。
+            </p>
+        </header>
+
+        <!-- 模組區塊 - 2x2 柵格佈局 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+
+            <!-- 1. 短影音快速生成 -->
+            <a href="/project/short" class="module-card p-8 rounded-2xl bg-white block text-left">
+                <div class="flex items-center space-x-4 mb-4">
+                    <!-- 圖標使用 lucide-react 的簡約風格，這裡用 SVG 替代 -->
+                    <svg class="w-8 h-8 text-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                    <span class="text-xs font-semibold uppercase text-blue-700">01</span>
+                </div>
+                <h2 class="text-2xl font-bold mb-2">短影音快速生成</h2>
+                <p class="text-gray-500">輸入單一提示詞，AI 立即生成完整腳本與影片素材，實現一鍵創作。</p>
+                <div class="mt-4 flex justify-end">
+                    <span class="text-sm font-medium text-blue group-hover:underline">立即開始 &rarr;</span>
+                </div>
+            </a>
+
+            <!-- 2. 短影音模組化生成 -->
+            <a href="/project/short_modular" class="module-card p-8 rounded-2xl bg-white block text-left">
+                <div class="flex items-center space-x-4 mb-4">
+                    <svg class="w-8 h-8 text-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                    </svg>
+                    <span class="text-xs font-semibold uppercase text-blue-700">02</span>
+                </div>
+                <h2 class="text-2xl font-bold mb-2">短影音模組化生成</h2>
+                <p class="text-gray-500">自定義場景、元素與過渡效果，精準控制每個畫面細節，滿足專業編輯需求。</p>
+                <div class="mt-4 flex justify-end">
+                    <span class="text-sm font-medium text-blue">立即開始 &rarr;</span>
+                </div>
+            </a>
+
+            <!-- 3. 照片轉動畫生成 -->
+            <a href="/project/photo" class="module-card p-8 rounded-2xl bg-white block text-left">
+                <div class="flex items-center space-x-4 mb-4">
+                    <svg class="w-8 h-8 text-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L14 14l5-5m-5 5L9 9M9 14l2 2m0 0l2-2m-2 2h4m2-4a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                    <span class="text-xs font-semibold uppercase text-blue-700">03</span>
+                </div>
+                <h2 class="text-2xl font-bold mb-2">照片轉動畫生成</h2>
+                <p class="text-gray-500">將靜態圖片轉換為動態短片或 AI 運鏡，為您的 VLOG 素材注入生命力。</p>
+                <div class="mt-4 flex justify-end">
+                    <span class="text-sm font-medium text-blue">立即開始 &rarr;</span>
+                </div>
+            </a>
+
+            <!-- 4. 故事快速生成 -->
+            <a href="/project/story" class="module-card p-8 rounded-2xl bg-white block text-left">
+                <div class="flex items-center space-x-4 mb-4">
+                    <svg class="w-8 h-8 text-blue" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.206 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.523 5.832 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.832 5 16.5 5s3.332.477 4.5 1.253v13C19.832 18.523 18.168 18 16.5 18s-3.332.477-4.5 1.253"></path>
+                    </svg>
+                    <span class="text-xs font-semibold uppercase text-blue-700">04</span>
+                </div>
+                <h2 class="text-2xl font-bold mb-2">故事快速生成</h2>
+                <p class="text-gray-500">從故事大綱開始，AI 協助您建構角色、分鏡與完整的影片敘事結構。</p>
+                <div class="mt-4 flex justify-end">
+                    <span class="text-sm font-medium text-blue">立即開始 &rarr;</span>
+                </div>
+            </a>
+
+        </div>
+
+        <!-- 底部版權/聲明區塊 (極簡設計) -->
+        <footer class="mt-20 text-center text-sm text-gray-400">
+            <p>&copy; 2025 GenClip. All rights reserved.</p>
+        </footer>
+    </div>
+
+</body>
+</html>

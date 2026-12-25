@@ -1,0 +1,41 @@
+{
+  "暖色調復古": {
+    "description": "降低飽和度，增加對比，並加入暖色調，創造懷舊的復古感。",
+    "enhancements": {
+      "Color": 0.7,
+      "Contrast": 1.2,
+      "Brightness": 1.1
+    },
+    "rgb_adjustments": {
+      "R": 1.15,
+      "G": 1.0,
+      "B": 0.9
+    }
+  },
+  "冷色調電影感": {
+    "description": "降低亮度，增加對比，並加入藍色調，呈現深沉、冷酷的電影風格。",
+    "enhancements": {
+      "Color": 0.8,
+      "Contrast": 1.5,
+      "Brightness": 0.8
+    },
+    "rgb_adjustments": {
+      "R": 0.9,
+      "G": 1.0,
+      "B": 1.2
+    }
+  },
+  "柔和日系": {
+    "description": "降低對比和飽和度，並稍微增加綠色和紅色調，營造出柔和、清淡的日系風格。",
+    "enhancements": {
+      "Color": 0.8,
+      "Contrast": 0.8,
+      "Brightness": 1.3
+    },
+    "rgb_adjustments": {
+      "R": 1.05,
+      "G": 1.05,
+      "B": 1.0
+    }
+  }
+}
